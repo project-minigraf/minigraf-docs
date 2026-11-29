@@ -43,6 +43,14 @@ Minigraf's bindings are split into [support tiers](https://github.com/project-mi
 | **Maturity** | Young (v1.0 in 2026); v3.0.0 brings file format v8 and data-integrity fixes | Mature | Pre-1.0 | Mature | Decades of production use |
 
 Minigraf's bindings are split into [support tiers](https://github.com/project-minigraf/minigraf/blob/main/PHILOSOPHY.md#support-tiers).
+
+Rust, Python, JVM/Android, Swift, Node.js, C and browser write transactions support
+[bounded incoming-reference discovery](cookbook-application-workflows#bounded-incoming-reference-discovery)
+before staging deletes. The lookup returns either all live scalar Ref links or
+exhaustion without partial links; retry or abandon on exhaustion. It ignores
+valid time and does not provide cascading deletes or referential integrity.
+The WASI REPL is auto-commit only and has no lookup; use Rust compiled for WASI
+or a transaction-capable binding.
 <!-- @end -->
 
 <!-- @since v3.0.0 -->

@@ -319,9 +319,10 @@ let db = OpenOptions::new().path(format!("sessions/{session_id}.graph")).open()?
 
 Before a cascading delete, use `incoming_refs` inside the write transaction to
 discover references to the target UUID across all attributes. This API is available
-on Rust's `WriteTransaction` and `OwnedWriteTransaction` (native and WASI), and as
-`incomingRefs` on the JVM binding's `MiniGrafWriteTransaction`. It is not exposed
-by `BrowserDb` or other language bindings.
+on Rust's `WriteTransaction` and `OwnedWriteTransaction` (native and WASI), and
+on write transactions in Python, JVM/Android, Swift, Node.js, C and the browser.
+In the browser, call `incomingRefs` on `BrowserWriteTransaction`, returned by
+`BrowserDb.beginWrite()`; the database itself has no lookup method.
 
 **Require a complete result before deleting, and run discovery before staging the
 deletes.** Discovery stages nothing. Exhaustion does not undo writes you already
@@ -348,7 +349,10 @@ from a default query, which filters by the current valid time. A query with a
 row limit is not a substitute for this bounded, exact-typed lookup.
 
 A target needs no facts of its own: references to it still count. An unknown
-target returns a complete empty list without allocating a dictionary id.
+target returns a complete empty list without allocating a dictionary id, even
+with both budgets zero. A target with only retracted history can still exhaust
+the records budget at zero. A staged retraction hides a committed assertion of
+the same triple.
 
 ### Budgets and outcomes
 
@@ -365,7 +369,8 @@ target returns a complete empty list without allocating a dictionary id.
 Both outcomes report `records_examined`, which never exceeds `max_records`.
 Tree navigation, dictionary lookups and the check for the end of the target's
 range are not examined records. Counts can differ between pending, checkpointed
-and working-tree representations of the same links. See the
+and working-tree representations of the same links; browser flushes can also
+change the count without changing the link set. See the
 [lookup's storage access](architecture#incoming-reference-access).
 
 Zero is a real limit, not unlimited: `max_links = 0` can complete only with no
@@ -463,16 +468,229 @@ try (MiniGrafWriteTransaction tx = db.beginWrite()) {
 } // Closing without commit rolls back; this example only discovers links.
 ```
 
-Kotlin calls `tx.incomingRefs(target, maxLinks, maxRecords)` with a UUID `String`
-and two nonnegative `Long` budgets. Use `when (result)` with
-`is IncomingRefs.Complete` and `is IncomingRefs.Exhausted`; the properties are
-`links`, `source`, `attribute`, `budget` and `recordsExamined`.
+### Kotlin usage (JVM and Android)
+
+Android shares the JVM Kotlin package and this example. With an open
+`MiniGrafDb db`, `incomingRefs(target: String, maxLinks: Long, maxRecords: Long)` returns
+`IncomingRefs`:
+
+```kotlin
+import io.github.project_minigraf.minigraf.IncomingRefs
+
+db.beginWrite().use { tx ->
+    when (val result = tx.incomingRefs(
+        "550e8400-e29b-41d4-a716-446655440000", 100L, 10_000L
+    )) {
+        is IncomingRefs.Complete -> {
+            println("${result.links.size} links; ${result.recordsExamined} records examined")
+            for (link in result.links) println("${link.source} ${link.attribute}")
+            // Only here may the application stage its planned deletes in tx.
+        }
+        is IncomingRefs.Exhausted -> {
+            // result.budget is IncomingRefBudget.LINKS or .RECORDS.
+            println("${result.budget} exhausted after ${result.recordsExamined} records")
+            // Abandon the delete; scope exit without commit rolls back.
+        }
+    }
+} // This example only discovers links; no commit.
+```
+
+### Python usage
+
+With an open `MiniGrafDb db`, call
+`tx.incoming_refs(target: str, max_links: int, max_records: int) -> IncomingRefs`:
+
+```python
+from minigraf import IncomingRefs
+
+with db.begin_write() as tx:
+    result = tx.incoming_refs("550e8400-e29b-41d4-a716-446655440000", 100, 10_000)
+    if isinstance(result, IncomingRefs.COMPLETE):
+        print(len(result.links), "links;", result.records_examined, "records examined")
+        for link in result.links:
+            print(link.source, link.attribute)
+        # Only here may the application stage its planned deletes in tx.
+    elif isinstance(result, IncomingRefs.EXHAUSTED):
+        # result.budget is IncomingRefBudget.LINKS or .RECORDS.
+        print(result.budget, "exhausted after", result.records_examined, "records")
+        # Abandon the delete; scope exit without commit rolls back.
+# This example only discovers links; no commit.
+```
+
+`IncomingRef` and `IncomingRefBudget` are also exported from `minigraf`.
+The lookup works outside `with` too; explicitly commit or roll back that
+transaction. Python integers outside the signed 64-bit range, including `2**63`,
+raise `MiniGrafError` with `API-017` on an open transaction.
+
+### Swift usage
+
+With an open `MiniGrafDb db`, call
+`try tx.incomingRefs(target: String, maxLinks: Int64, maxRecords: Int64) -> IncomingRefs`:
+
+```swift
+import MinigrafKit
+
+try db.withWriteTransaction { tx in
+    switch try tx.incomingRefs(
+        target: "550e8400-e29b-41d4-a716-446655440000",
+        maxLinks: 100, maxRecords: 10_000
+    ) {
+    case .complete(let links, let recordsExamined):
+        print(links.count, "links;", recordsExamined, "records examined")
+        for link in links { print(link.source, link.attribute) }
+        // Only here may the application stage its planned deletes in tx.
+    case .exhausted(let budget, let recordsExamined):
+        // budget is IncomingRefBudget.links or .records.
+        print(budget, "exhausted after", recordsExamined, "records")
+        // Abandon the delete; returning without commit rolls back.
+    }
+} // This example only discovers links; no commit.
+```
+
+### Node.js usage
+
+With an open `MiniGrafDb db`,
+`tx.incomingRefs(target: string, maxLinks: number, maxRecords: number)` returns
+the `IncomingRefs` discriminated union synchronously. Branch on `status`; the
+result is a plain object, with no JSON decoding:
+
+```js
+const tx = db.beginWrite();
+try {
+    const result = tx.incomingRefs(
+        '550e8400-e29b-41d4-a716-446655440000', 100, 10_000);
+    if (result.status === 'complete') {
+        console.log(result.links.length, 'links;', result.recordsExamined, 'records examined');
+        for (const link of result.links) console.log(link.source, link.attribute);
+        // Only here may the application stage its planned deletes in tx.
+    } else if (result.status === 'exhausted') {
+        // result.budget is 'links' or 'records'; there is no links property.
+        console.log(result.budget, 'exhausted after', result.recordsExamined, 'records');
+        // Abandon the delete; finally rolls back.
+    }
+} finally {
+    tx.rollback(); // This example only discovers links.
+}
+```
+
+### C usage
+
+`minigraf_tx_incoming_refs(tx, target, max_links, max_records)` takes a
+`MiniGrafTx *`, a UUID `const char *` and two `int64_t` budgets. It returns an
+owned `MiniGrafIncomingRefs *`, or `NULL` on error. Given an open database:
+
+```c
+#include <stdio.h>
+#include "minigraf.h"
+
+void inspect_incoming(MiniGrafDb *db) {
+    MiniGrafTx *tx = minigraf_begin_write(db, NULL);
+    if (tx == NULL) {
+        const char *error = minigraf_last_error(db);
+        fprintf(stderr, "%s\n", error ? error : "Could not begin transaction");
+        return;
+    }
+    MiniGrafIncomingRefs *result = minigraf_tx_incoming_refs(
+        tx, "550e8400-e29b-41d4-a716-446655440000", 100, 10000);
+    if (result == NULL) {
+        fprintf(stderr, "%s\n", minigraf_tx_last_error(tx));
+    } else if (minigraf_incoming_refs_kind(result) == MINIGRAF_INCOMING_REFS_COMPLETE) {
+        size_t count = minigraf_incoming_refs_link_count(result);
+        printf("%zu links; %zu records examined\n", count,
+               minigraf_incoming_refs_records_examined(result));
+        for (size_t i = 0; i < count; ++i) {
+            printf("%s %s\n", minigraf_incoming_refs_source(result, i),
+                   minigraf_incoming_refs_attribute(result, i));
+        }
+        /* Only here may the application stage its planned deletes in tx. */
+    } else if (minigraf_incoming_refs_kind(result) == MINIGRAF_INCOMING_REFS_EXHAUSTED) {
+        MiniGrafIncomingRefBudget budget = minigraf_incoming_refs_budget(result);
+        fprintf(stderr, "%s exhausted after %zu records\n",
+                budget == MINIGRAF_INCOMING_REF_BUDGET_LINKS ? "links" : "records",
+                minigraf_incoming_refs_records_examined(result));
+        /* Abandon the delete; freeing the open transaction rolls back. */
+    }
+    minigraf_incoming_refs_free(result); /* Also accepts NULL. */
+    minigraf_tx_free(tx); /* This example only discovers links; no commit. */
+}
+```
+
+Check the outcome before the link count: zero links can mean complete-empty or
+exhausted. The result owns its source and attribute strings until
+`minigraf_incoming_refs_free`; never pass them to `minigraf_string_free`.
+It remains readable after commit, rollback, transaction free or database close.
+A `NULL` transaction returns `NULL` without setting an error; a `NULL`, invalid
+UTF-8 or non-UUID target on an open transaction reports `API-017`.
+
+### Browser usage
+
+With an open `BrowserDb db` from `@minigraf/browser`,
+`tx.incomingRefs(target: string, maxLinks: number, maxRecords: number)` returns
+the same `IncomingRefs` discriminated union as Node.js, synchronously. It works
+with in-memory, IndexedDB and OPFS databases:
+
+```js
+const tx = db.beginWrite();
+try {
+    const result = tx.incomingRefs(
+        '550e8400-e29b-41d4-a716-446655440000', 100, 10_000);
+    if (result.status === 'complete') {
+        console.log(result.links.length, 'links;', result.recordsExamined, 'records examined');
+        for (const link of result.links) console.log(link.source, link.attribute);
+        // Only here may the application stage its planned deletes in tx.
+        // To save them, await tx.commit().
+    } else if (result.status === 'exhausted') {
+        // result.budget is 'links' or 'records'; there is no links property.
+        console.log(result.budget, 'exhausted after', result.recordsExamined, 'records');
+        // Abandon the delete; finally rolls back.
+    }
+} finally {
+    try { tx.rollback(); } finally { tx.free(); }
+}
+```
+
+This example only discovers links. The lookup starts no flush, and it can read
+on a new transaction even after an IndexedDB flush failure has refused further
+writes. Browsers have no WAL or large-transaction promotion. To persist changes,
+await the `commit()` promise; the transaction is already finished as soon as
+`commit()` is called, so a lookup during the in-flight commit reports `API-018`.
+Other `BrowserDb` reads and writes during an open transaction still report
+`INT-001`. See [browser transaction rules](use-cases#write-transactions-in-every-binding).
+
+### Binding budgets and errors
+
+All targets are UUID strings; returned source UUIDs are canonical lowercase
+strings and attributes are strings. Both budgets are mandatory exact caps,
+with no default or unlimited sentinel:
+
+| Binding | Budget arguments | Accepted range (inclusive) |
+|---|---|---|
+| Python | `int` | 0 to `min(2^63-1, usize::MAX)` |
+| JVM / Android | `Long` | 0 to `min(2^63-1, usize::MAX)` |
+| Swift | `Int64` | 0 to `min(2^63-1, usize::MAX)` |
+| C | `int64_t` | 0 to `min(INT64_MAX, SIZE_MAX)` |
+| Node.js | finite integer `number` | 0 to `Number.MAX_SAFE_INTEGER`, also fitting native `usize` |
+| Browser | finite integer `number` | 0 to `2^32-1` (4,294,967,295) |
+
+For the signed 64-bit APIs, the maximum is `2^63-1` on 64-bit targets and
+`2^32-1` on 32-bit targets, including Android's 32-bit ABIs. Node.js likewise
+cannot exceed `2^32-1` on a 32-bit target. Node.js and the browser reject
+fractions, NaN, infinities, negatives and out-of-range values with `API-017`;
+`-0` counts as zero. Complete, exhausted and invalid-argument lookups leave an
+open transaction usable, and exhaustion leaves earlier staged writes intact.
 
 Invalid UUIDs, negative budgets and counts that cannot fit the native platform
 raise `API-017`. Calling a committed or rolled-back transaction raises `API-018`,
 checked before argument validation. Callback reentry raises `INT-001` before
 locking or validation. Lock, I/O and decoding failures remain errors rather than
 empty results or exhaustion. See the [Error Reference](error-reference).
+
+### WASI
+
+The `@minigraf/wasi` REPL cannot perform incoming-reference discovery: it is
+auto-commit and has no transaction handles or transaction commands. Use Rust
+compiled for WASI, with `WriteTransaction::incoming_refs` or
+`OwnedWriteTransaction::incoming_refs`, or a transaction-capable binding above.
 <!-- @end -->
 
 ---
