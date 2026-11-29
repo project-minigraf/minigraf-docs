@@ -7,6 +7,18 @@ since: v3.0.0
 ---
 Rust APIs for tools that work on a whole database: backups, inspectors, integrity checks and offline migrations. The language bindings expose the same shape; see each binding's documentation for its names. For when to use them (backup and restore procedures, crash recovery, and what each storage error asks you to do), see [Durability and Recovery](durability).
 
+<!-- @since v3.0.0 -->
+For references to one entity before a delete, use the write transaction's
+[bounded incoming-reference lookup](cookbook-application-workflows#bounded-incoming-reference-discovery).
+Rust, Python, JVM/Android, Swift, Node.js, C and browser transactions expose it.
+It returns live scalar Ref links in the current write view, ignoring valid time;
+the fact log below streams historical versions instead. Discover before staging
+deletes and require a complete outcome; retry or abandon on exhaustion, which
+does not undo earlier writes. Although discovery stages nothing, it needs a
+write transaction and cannot be used through a read-only open. The auto-commit
+WASI REPL has no such transaction handle; use Rust on WASI or another binding.
+<!-- @end -->
+
 ## Read-only open
 
 ```rust

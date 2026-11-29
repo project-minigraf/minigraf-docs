@@ -230,6 +230,14 @@ storage and accepted statements into staging. Lookup borrows those facts directl
 it does not clone all staged facts or build an index at lookup time. This also
 covers in-memory transactions, which do not promote to large transactions.
 
+Native bindings forward this lookup through their owned write transactions.
+`BrowserWriteTransaction.incomingRefs` uses the same target-keyed walk over
+committed, pending and staged facts in all three browser modes (in-memory,
+IndexedDB and OPFS). It does not build the transaction query path's combined
+staged view. The lookup starts no flush and remains available on readable state
+after an IndexedDB flush failure. Browser transactions have neither a WAL nor
+large-transaction promotion; their persistence boundary is the `commit()` promise.
+
 For durable data and large-transaction working trees, a dedicated raw VAET walk
 seeks the target prefix and inspects only that target's stored versions, charging
 each inspected entry to the shared records budget before decoding it. Source
@@ -552,7 +560,7 @@ The transaction stays usable after the refused call
 `Minigraf::begin_write_owned` / `begin_write_owned_with(TxOptions)` return an
 `OwnedWriteTransaction`: `Send + 'static`, it keeps the database open and may
 begin on one thread and run, commit, roll back or be dropped on another; every
-language binding's transaction is one
+native language binding's transaction is one
 ([#824](https://github.com/project-minigraf/minigraf/issues/824)). The write
 lock is a mutex over the write context plus a flag and condition variable: while
 an owned transaction holds it, every other writer (writes, checkpoints,

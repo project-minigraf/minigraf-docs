@@ -866,14 +866,22 @@ Memory contract mirrors SQLite: `minigraf_execute` returns a heap-allocated stri
 
 ## Write transactions in every binding
 
-Every binding can begin a write transaction, run several `transact`, `retract` and `query` statements in it with queries seeing what it staged, and then commit everything as one transaction or roll it back ([#824](https://github.com/project-minigraf/minigraf/issues/824)). The rules are the same everywhere:
+Python, JVM/Android, Swift, Node.js, C and browser bindings can begin a write transaction, run several `transact`, `retract` and `query` statements in it with queries seeing what it staged, and then commit everything as one transaction or roll it back ([#824](https://github.com/project-minigraf/minigraf/issues/824)). The WASI REPL is auto-commit only. The transaction rules are:
 
 - A transaction's `execute` returns what the database's `execute` returns; a staged write returns `{"ok":true}`. A statement that fails stages nothing and leaves the transaction open. There are no cursors or prepared queries inside a transaction, and no nested transactions.
-- `commit` applies everything as one transaction (one `tx_count`); a commit that fails rolls back. `rollback` discards it. After either, the transaction is finished: `execute` and `commit` fail with `API-018`, and `rollback` does nothing.
+- `commit` applies everything as one transaction (one `tx_count`); a refused commit discards staging. Browser persistence failures can leave applied facts readable in memory; see [browser storage modes](durability#browser-storage-modes). `rollback` discards staging. After commit or rollback, the transaction is finished: `execute`, incoming-reference lookup and `commit` fail with `API-018`, and `rollback` does nothing.
 - Commit is always explicit. A scope form (Python `with`, Kotlin `use`, Java try-with-resources, a Swift closure) rolls back on exit unless the transaction committed, and so does freeing an open transaction. Do not rely on a garbage collector to end one.
-- An open transaction holds the database's write lock until it finishes. On the thread that began it, and inside user functions its statements run, database calls fail with `INT-001`. In the native bindings a user function that calls the transaction it runs in (`execute`, `commit`, `rollback`) gets `INT-001` too, and the transaction is unchanged ([#886](https://github.com/project-minigraf/minigraf/issues/886)). Other threads' writes and begins wait until it ends; their queries read the committed state.
+- An open native transaction holds the database's write lock until it finishes. On the thread that began it, and inside user functions its statements run, database calls fail with `INT-001`. Other threads' writes and begins wait until it ends; their queries read the committed state. In native and browser bindings, a user function that calls the transaction it runs in (`execute`, incoming-reference lookup, `commit`, `rollback`) gets `INT-001`, and the transaction is unchanged.
 - Rules registered inside a transaction stay registered after a rollback.
 - Options (native bindings): `synchronous` (this commit's WAL sync) and `chunk_facts` (facts staged before a file database writes the transaction in chunks); absent, the database's values.
+
+Every transaction surface above also supports bounded incoming-reference
+discovery with a target UUID and explicit links and records budgets. It reads
+stored scalar Ref values in the current write view, excluding Keywords, Strings,
+refs inside sets and derived facts, and ignores valid time. Require a complete
+outcome before staging deletes; on exhaustion, retry with larger budgets or
+abandon the delete. Exhaustion supplies no partial links and does not undo
+earlier staged writes. See the [examples for every binding](cookbook-application-workflows#bounded-incoming-reference-discovery).
 
 Rust (`OwnedWriteTransaction` is `Send + 'static`; the borrowed `begin_write` stays):
 
@@ -952,7 +960,7 @@ try {
 }
 ```
 
-The browser differs in three ways. `beginWrite()` takes no options. There is no WAL: `commit()` applies the transaction at once and its promise resolves after the IndexedDB write or OPFS flushes (subject to the browser storage guarantees). And while a transaction is open, every other `BrowserDb` call that reads or writes (`execute`, `query`, `prepare`, `checkpoint`, `importGraph`, another `beginWrite`, a prepared query's runs) throws or rejects with `[INT-001]`, so other asynchronous code cannot mistake the database for the transaction.
+The browser differs in three ways. `beginWrite()` takes no options. There is no WAL or large-transaction promotion: `commit()` applies the transaction at once and its promise resolves after the IndexedDB write or OPFS flushes (subject to the browser storage guarantees). And while a transaction is open, every other `BrowserDb` call that reads or writes (`execute`, `query`, `prepare`, `checkpoint`, `importGraph`, another `beginWrite`, a prepared query's runs) throws or rejects with `[INT-001]`, so other asynchronous code cannot mistake the database for the transaction. `tx.incomingRefs(target, maxLinks, maxRecords)` is synchronous and starts no flush. It reports `[API-018]` once `commit()` is called, including while its promise is pending.
 
-The WASI package (`@minigraf/wasi`) is the REPL, not a library: every command it reads commits on its own, and a command that fails leaves the ones before it committed. It has no explicit transactions.
+The WASI package (`@minigraf/wasi`) is the REPL, not a library: every command it reads commits on its own, and a command that fails leaves the ones before it committed. It has no explicit transactions or incoming-reference lookup. Use Rust compiled for WASI or a transaction-capable binding for discover-then-delete workflows.
 <!-- @end -->
