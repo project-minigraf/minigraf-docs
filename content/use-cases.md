@@ -7,11 +7,13 @@ order: 40
 Minigraf is designed for three primary deployment targets: AI agents, mobile apps, and WASM/browser. All three benefit from the same core properties — single-file, embedded, zero-configuration, bi-temporal.
 
 <!-- @until v3.0.0 -->
-**Support tiers.** The Rust crate and the Python binding are **Tier 1**: fully tested and released with every core release. Node.js, browser WASM, WASI, Java/JVM, Android, Swift and C are **Tier 2 (experimental)**: built and smoke-tested, released on a best-effort schedule. Tier 1 platforms are Linux (ext4, xfs), macOS (APFS) and Windows (NTFS) on local disk. See [support tiers](https://github.com/project-minigraf/minigraf/blob/main/PHILOSOPHY.md#support-tiers) and, before adopting, the [known issues in the current release](https://github.com/project-minigraf/minigraf/issues/421).
+**Support tiers.** The Rust crate and the Python binding are **Tier 1**: fully tested. Node.js, browser WASM, WASI, Java/JVM, Android, Swift and C are **Tier 2 (experimental)**: built and smoke-tested in their own repositories. Tier 1 platforms are Linux (ext4, xfs), macOS (APFS) and Windows (NTFS) on local disk. See [support tiers](https://github.com/project-minigraf/minigraf/blob/main/PHILOSOPHY.md#support-tiers) and, before adopting, the [known issues in the current release](https://github.com/project-minigraf/minigraf/issues/421).
 <!-- @end -->
 <!-- @since v3.0.0 -->
-**Support tiers.** The Rust crate, the Python binding and browser WASM are **Tier 1**: fully tested and released with every core release. Node.js, WASI, Java/JVM, Android, Swift and C are **Tier 2 (experimental)**: built and smoke-tested, released on a best-effort schedule. Tier 1 platforms are Linux (ext4, xfs), macOS (APFS) and Windows (NTFS) on local disk. See [support tiers](https://github.com/project-minigraf/minigraf/blob/main/PHILOSOPHY.md#support-tiers) and, before adopting, the [known issues in the current release](https://github.com/project-minigraf/minigraf/issues/421).
+**Support tiers.** The Rust crate, the Python binding and browser WASM are **Tier 1**: fully tested. Node.js, WASI, Java/JVM, Android, Swift and C are **Tier 2 (experimental)**: built and smoke-tested in their own repositories. Tier 1 platforms are Linux (ext4, xfs), macOS (APFS) and Windows (NTFS) on local disk. See [support tiers](https://github.com/project-minigraf/minigraf/blob/main/PHILOSOPHY.md#support-tiers) and, before adopting, the [known issues in the current release](https://github.com/project-minigraf/minigraf/issues/421).
 <!-- @end -->
+
+Every core release publishes every binding, including Tier 2, in lock-step with core. A binding that cannot publish blocks the release.
 
 **Developer tooling ideas.** Minigraf also fits tools for software teams. [Developer Tooling Ideas](developer-tooling-ideas) describes several that could be built on it, with a fact schema and queries for each. None of them exist as official tools yet.
 
@@ -191,7 +193,7 @@ Minigraf ships native bindings for both mobile platforms via [UniFFI](https://gi
 
 #### Android (Kotlin)
 
-> **Support tier 2 (experimental).** Built and smoke-tested, released on a best-effort schedule, possibly after the core release. See [support tiers](https://github.com/project-minigraf/minigraf/blob/main/PHILOSOPHY.md#support-tiers).
+> **Support tier 2 (experimental).** Built and smoke-tested in its own repository, released in lock-step with every core release. See [support tiers](https://github.com/project-minigraf/minigraf/blob/main/PHILOSOPHY.md#support-tiers).
 
 ##### 1 — Add the dependency
 
@@ -305,7 +307,7 @@ val rows = withContext(Dispatchers.IO) {
 
 #### iOS (Swift)
 
-> **Support tier 2 (experimental).** Built and smoke-tested, released on a best-effort schedule, possibly after the core release. See [support tiers](https://github.com/project-minigraf/minigraf/blob/main/PHILOSOPHY.md#support-tiers).
+> **Support tier 2 (experimental).** Built and smoke-tested in its own repository, released in lock-step with every core release. See [support tiers](https://github.com/project-minigraf/minigraf/blob/main/PHILOSOPHY.md#support-tiers).
 
 ##### 1 — Add the package
 
@@ -462,7 +464,7 @@ Browser apps built on a local-first architecture face the same eventual-consiste
 ### Integration (Phase 8)
 
 <!-- @until v3.0.0 -->
-> **Support tier 2 (experimental).** Built and smoke-tested, released on a best-effort schedule, possibly after the core release. See [support tiers](https://github.com/project-minigraf/minigraf/blob/main/PHILOSOPHY.md#support-tiers).
+> **Support tier 2 (experimental).** Built and smoke-tested in its own repository, released in lock-step with every core release. See [support tiers](https://github.com/project-minigraf/minigraf/blob/main/PHILOSOPHY.md#support-tiers).
 <!-- @end -->
 <!-- @since v3.0.0 -->
 > **Support tier 1.** Fully tested and released at the same time as every core release. The IndexedDB backend is Tier 1; the OPFS backend (v3.0.0) starts at Tier 2 until it has shipped. See [support tiers](https://github.com/project-minigraf/minigraf/blob/main/PHILOSOPHY.md#support-tiers).
@@ -760,7 +762,7 @@ See the [minigraf-python README](https://github.com/project-minigraf/minigraf-py
 
 ## Node.js / TypeScript
 
-> **Support tier 2 (experimental).** Built and smoke-tested, released on a best-effort schedule, possibly after the core release. See [support tiers](https://github.com/project-minigraf/minigraf/blob/main/PHILOSOPHY.md#support-tiers).
+> **Support tier 2 (experimental).** Built and smoke-tested in its own repository, released in lock-step with every core release. See [support tiers](https://github.com/project-minigraf/minigraf/blob/main/PHILOSOPHY.md#support-tiers).
 
 Minigraf for Node.js ships as `minigraf` on npm — a native addon (not WASM) with pre-built binaries. No build step required.
 
@@ -785,7 +787,7 @@ See the [minigraf-node README](https://github.com/project-minigraf/minigraf-node
 
 ## Java / JVM
 
-> **Support tier 2 (experimental).** Built and smoke-tested, released on a best-effort schedule, possibly after the core release. See [support tiers](https://github.com/project-minigraf/minigraf/blob/main/PHILOSOPHY.md#support-tiers).
+> **Support tier 2 (experimental).** Built and smoke-tested in its own repository, released in lock-step with every core release. See [support tiers](https://github.com/project-minigraf/minigraf/blob/main/PHILOSOPHY.md#support-tiers).
 
 Minigraf for Java and Kotlin ships as `io.github.project-minigraf:minigraf-jvm` on Maven Central — a fat JAR with embedded native libraries. No Rust toolchain required.
 
@@ -829,7 +831,7 @@ See the [minigraf-java README](https://github.com/project-minigraf/minigraf-java
 
 ## C FFI
 
-> **Support tier 2 (experimental).** Built and smoke-tested, released on a best-effort schedule, possibly after the core release. See [support tiers](https://github.com/project-minigraf/minigraf/blob/main/PHILOSOPHY.md#support-tiers).
+> **Support tier 2 (experimental).** Built and smoke-tested in its own repository, released in lock-step with every core release. See [support tiers](https://github.com/project-minigraf/minigraf/blob/main/PHILOSOPHY.md#support-tiers).
 
 Minigraf for C ships as platform tarballs on the minigraf-c GitHub Releases — a stable C header (`minigraf.h`) and prebuilt shared and static libraries. Suitable for any language with a C FFI.
 
