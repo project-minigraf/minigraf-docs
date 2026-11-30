@@ -11,15 +11,18 @@ export const root = new URL(
 
 // ── Versions ─────────────────────────────────────────────────────────────────
 
-/** Version time: vMAJOR.MINOR.PATCH → (2000+MAJOR)-01-01 + MINOR days + PATCH seconds. */
+/** Version time uses the same prerelease slots as src/version.rs; see DESIGN.md. */
 export function versionMillis(tag) {
-  const m = /^v(\d+)\.(\d+)\.(\d+)$/.exec(tag);
-  if (!m) throw new Error(`not a version: ${tag}`);
-  return Date.UTC(2000 + Number(m[1]), 0, 1 + Number(m[2]), 0, 0, Number(m[3]));
+  const m = /^v(\d+)\.(\d+)\.(\d+)(?:-(?:(alpha|beta)([2-9]|[1-9][0-9])?|rc([1-9])))?$/.exec(tag);
+  if (!m || m[0] !== tag) throw new Error(`not a version: ${tag}`);
+  const base = Date.UTC(2000 + Number(m[1]), 0, 1 + Number(m[2]), 0, 0, Number(m[3]));
+  if (m[4]) return base - 1000 + (m[4] === "alpha" ? 100 : 400) + Number(m[5] ?? 0);
+  if (m[6]) return base - 1000 + 700 + Number(m[6]);
+  return base;
 }
 
 export function versionTime(tag) {
-  return new Date(versionMillis(tag)).toISOString().replace(/\.\d{3}Z$/, "Z");
+  return new Date(versionMillis(tag)).toISOString().replace(/\.000Z$/, "Z");
 }
 
 export function compareVersions(a, b) {

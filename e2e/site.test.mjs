@@ -84,6 +84,67 @@ const indexReady = (page) =>
     timeout: 20000,
   });
 
+test("prerelease version times preserve milliseconds and reject unsupported suffixes", async () => {
+  const { page, context } = await openPage("latest/home/");
+  const actual = await page.evaluate(async () => {
+    const { versionTime, versionMillis, compareVersions } = await import("./../../assets/docs.js");
+    const suffixes = ["alpha", "alpha2", "alpha99", "beta", "beta2", "beta99", "rc1", "rc9"];
+    const invalid = ["alpha0", "alpha1", "alpha02", "alpha100", "alpha.1", "beta1", "beta100",
+      "rc", "rc0", "rc01", "rc10", "dev", "alpha+build", "alpha2\n"];
+    return {
+      times: suffixes.map((s) => versionTime(`v3.0.0-${s}`)),
+      stable: versionTime("v3.0.0"),
+      ordered: ["v2.0.86399", "v2.1.0-alpha", "v2.1.0-alpha2", "v2.1.0-alpha10",
+        "v2.1.0-beta", "v2.1.0-rc1", "v2.1.0-rc9", "v2.1.0"].every((v, i, vs) =>
+          i === 0 || compareVersions(vs[i - 1], v) < 0),
+      rejected: invalid.map((s) => {
+        try { versionMillis(`v3.0.0-${s}`); return false; } catch { return true; }
+      }),
+    };
+  });
+  assert.deepEqual(actual.times, [100, 102, 199, 400, 402, 499, 701, 709]
+    .map((ms) => `2002-12-31T23:59:59.${ms}Z`));
+  assert.equal(actual.stable, "2003-01-01T00:00:00Z");
+  assert.equal(actual.ordered, true);
+  assert.deepEqual(actual.rejected, Array(14).fill(true));
+  await context.close();
+});
+
+test("switching to a prerelease labels it and browser history restores it in place", async () => {
+  const { page, context, errors } = await openPage("latest/home/");
+  await indexReady(page);
+  await page.evaluate(async () => {
+    const { readyDb } = await import("./../../assets/docs.js");
+    await readyDb().execute(`(transact [
+      [:test-alpha :version/tag "v3.0.0-alpha"]
+      [:test-alpha :version/line "3.0"]
+      [:test-alpha :version/date "2026-12-01"]
+      [:test-alpha :version/released true]])`);
+    const link = document.createElement("a");
+    link.href = "../../v3.0.0-alpha/home/";
+    link.dataset.version = "v3.0.0-alpha";
+    link.textContent = "v3.0.0-alpha (prerelease)";
+    document.querySelector(".picker-menu").append(link);
+    window.__noReload = true;
+  });
+  const pick = async (tag) => {
+    await page.locator("#version-picker summary").click();
+    await page.locator(`#version-picker a[data-version="${tag}"]`).click();
+    await page.waitForFunction((t) => document.body.dataset.version === t, tag);
+  };
+  await pick("v3.0.0-alpha");
+  assert.match(await page.locator("#banner").textContent(), /which is a prerelease/);
+  assert.equal(await page.locator(".picker-current").textContent(), "v3.0.0-alpha (prerelease)");
+  assert.match(await page.locator("#assembled-query").textContent(), /2002-12-31T23:59:59\.100Z/);
+  await pick("v3.0.0");
+  await page.goBack();
+  await page.waitForFunction(() => document.body.dataset.version === "v3.0.0-alpha");
+  assert.equal(await page.evaluate(() => window.__noReload), true);
+  assert.match(await page.locator("#banner").textContent(), /which is a prerelease/);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
 test("doc pages are complete without JavaScript", async () => {
   const { page, context } = await openPage("v2.0.4/architecture/", { javaScriptEnabled: false });
   assert.equal(await page.locator("h1#page-title").textContent(), "Architecture");

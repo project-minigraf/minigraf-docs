@@ -11,14 +11,14 @@ The machine-checkable version of this grammar is `tests/grammar/grammar.pest`.
 
 ## Formal Grammar (EBNF)
 
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 The structural syntax accepted by the parser is on the [Grammar](grammar) page: EBNF
 generated from the grammar the parser is tested against, so it matches each release.
 Semantic constraints (safety checks, binding rules, compatibility rules) are documented
 separately in the [Semantic Constraints](#semantic-constraints) section below.
 
 <!-- @end -->
-<!-- @until v3.0.0 -->
+<!-- @until v3.0.0-alpha -->
 The following EBNF specifies the **structural** syntax accepted by the parser.
 Semantic constraints (safety checks, binding rules, compatibility rules) are documented
 separately in the [Semantic Constraints](#semantic-constraints) section below.
@@ -182,7 +182,7 @@ clause in the same `:where` or rule body (forward-pass check):
 
 A binding expression `[(expr) ?out]` adds `?out` to the bound set for subsequent clauses.
 
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 ### `:find` variables must be bound
 
 Every variable in `:find` must be bound by the `:where` clauses; otherwise the query fails at parse time with `PRS-080`, naming the variable. This covers `execute()`, `query()` and `prepare()`, and a window function's argument, `:partition-by` and `:order-by` variables too. A variable counts as bound when it appears in a pattern, a rule call, an expression binding, an `or-join` join vector, or every branch of an `or`. One that appears only inside `not` / `not-join`, or a `?_` wildcard, does not.
@@ -193,7 +193,7 @@ Every variable in `:find` must be bound by the `:where` clauses; otherwise the q
 ```
 
 <!-- @end -->
-<!-- @until v3.0.0 -->
+<!-- @until v3.0.0-alpha -->
 A `:find` variable that no `:where` clause binds is not rejected: the query returns no results, so a typo in `:find` looks the same as "no matching data". From v3.0.0 this is an error (`PRS-080`).
 
 <!-- @end -->
@@ -205,7 +205,7 @@ A `:find` variable that no `:where` clause binds is not rejected: the query retu
 
 ### Window function compatibility
 
-<!-- @until v3.0.0 -->
+<!-- @until v3.0.0-alpha -->
 | Function | Requires `:over` | Allowed without `:over` |
 |----------|-----------------|------------------------|
 | `avg`, `rank`, `row-number` | Yes | No |
@@ -213,7 +213,7 @@ A `:find` variable that no `:where` clause binds is not rejected: the query retu
 | `count`, `sum`, `min`, `max` | Optional | Yes |
 | UDF names | Optional | Yes (runtime-resolved) |
 <!-- @end -->
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 | Function | Requires `:over` | Allowed without `:over` |
 |----------|-----------------|------------------------|
 | `rank`, `row-number` | Yes | No |
@@ -226,11 +226,11 @@ A `:find` variable that no `:where` clause binds is not rejected: the query retu
 ### UUID and timestamp validation
 
 - `#uuid "..."` — the string must be a valid RFC 4122 UUID (e.g. `"550e8400-e29b-41d4-a716-446655440000"`).
-<!-- @until v3.0.0 -->
+<!-- @until v3.0.0-alpha -->
 - `:as-of "..."`, `:valid-at "..."`, `:valid-from "..."`, `:valid-to "..."` — the string must be a
   parseable ISO 8601 UTC timestamp (e.g. `"2024-01-15T10:00:00Z"`).
 <!-- @end -->
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 - `:as-of "..."`, `:valid-at "..."`, `:valid-from "..."`, `:valid-to "..."` — the string must be
   exactly `YYYY-MM-DD` (midnight UTC), `YYYY-MM-DDTHH:MM:SSZ` or `YYYY-MM-DDTHH:MM:SS.fZ`
   (e.g. `"2024-01-15"`, `"2024-01-15T10:00:00Z"`, `"2024-01-15T10:00:00.250Z"`): a four-digit
@@ -294,7 +294,7 @@ A fact is a triple `[entity attribute value]` — optionally extended with valid
 
 Entities are UUIDs internally; you can use keywords as shorthand in the REPL (they are resolved to stable UUIDs per session).
 
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 A value can also be a **set** of the scalar values above, written `#{...}`:
 `[:alice :user/scopes #{:scope/read :scope/write}]`. See [Sets](#sets).
 
@@ -319,13 +319,13 @@ A value can also be a **set** of the scalar values above, written `#{...}`:
            [:alice :employment/status :contractor {:valid-from "2024-01-01" :valid-to "2025-01-01"}]])
 ```
 
-<!-- @until v3.0.0 -->
+<!-- @until v3.0.0-alpha -->
 > **v2.x:** two values of one entity and attribute written in one `transact`, as in the last example, read back as one value ([#371](https://github.com/project-minigraf/minigraf/issues/371), fixed in v3.0.0). Write each in its own `transact`.
 <!-- @end -->
 
 Valid-time values are ISO 8601 strings (`"2024-01-15"` or `"2024-01-15T10:00:00Z"`). Omitting `:valid-to` leaves it open-ended (valid forever).
 
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 ### One current valid-time window per fact
 
 At any transaction time, each `(entity, attribute, value)` has exactly one current valid-time window: the one from its latest `transact`. A later assertion of the same fact replaces the earlier window, which stays visible through `:as-of` of the earlier transaction. Closing, extending or reopening a window is a plain `transact` with the new bounds; `retract` withdraws the fact.
@@ -344,7 +344,7 @@ A fact that was true over two separate periods cannot have both windows current 
 
 A `transact` whose effective window for any fact ends at or before it starts fails with `API-019`, writes nothing and takes no transaction number. The effective window is the one after defaults, so `(transact {:valid-to "2020-01-01"} ...)` is rejected too: its `:valid-from` is the transaction time.
 <!-- @end -->
-<!-- @until v3.0.0 -->
+<!-- @until v3.0.0-alpha -->
 ### Known issues with valid time in v2.x
 
 - A later assertion of the same `(entity, attribute, value)` with a different window does not replace the earlier window: every window ever asserted stays current until a `retract` ([#435](https://github.com/project-minigraf/minigraf/issues/435)). To close or change a window, retract the fact first, then assert it with the new window (see [Closing an open-ended fact](cookbook-bitemporal-modeling#recipe-7--closing-an-open-ended-fact)).
@@ -388,7 +388,7 @@ Retraction records a new fact with `asserted = false`. The original fact remains
         :where [:alice :person/age ?age]])
 ```
 
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 ### The query vector
 
 A query vector is a run of sections, each a keyword and what follows it: `:find` and its
@@ -414,7 +414,7 @@ and `:e2` has one, `[:find ?e :where [?e :c ?v]]` returns three rows, including
 `:e1` twice. This bag default also applies when the bindings come from rules.
 `count-distinct` and `sum-distinct` apply to their aggregate argument only.
 
-<!-- @until v3.0.0 -->
+<!-- @until v3.0.0-alpha -->
 There is no option to remove repeated output rows. Deduplicate in the caller, or
 add an aggregate to group by the projected variables:
 
@@ -426,7 +426,7 @@ This returns one row per entity but adds a count column. `:with` changes aggrega
 grouping; it does not enable distinct output.
 <!-- @end -->
 
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 ### Distinct result rows
 
 Add the bare `:distinct` flag to return one row per unique final `:find` tuple:
@@ -471,13 +471,13 @@ Each clause is `[entity attribute value]`. Any position can be a variable, a lit
 [?e :person/age 30]          ;; find all entities aged 30
 ```
 
-<!-- @range v2.0.11..v3.0.0 -->
+<!-- @range v2.0.11..v3.0.0-alpha -->
 A float literal passed to a rule compares by IEEE `==`: `(xval ?e 0.0)` returns
 both `0.0` and `-0.0` rows in every run
 ([#750](https://github.com/project-minigraf/minigraf/issues/750)).
 <!-- @end -->
 
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 ### Join rules
 
 The answer of a join does not depend on the order the planner runs the patterns in:
@@ -491,11 +491,11 @@ The keyword-or-ref rule applies to the top-level `:where` of a query; `or` branc
 
 ### Pseudo-attributes
 
-<!-- @until v3.0.0 -->
+<!-- @until v3.0.0-alpha -->
 `:db/valid-from`, `:db/valid-to`, `:db/tx-count` and `:db/tx-id` (which need `:valid-at :any-valid-time`) read the metadata of a fact matched by another pattern on the same entity: `[?e :person/age ?a] [?e :db/tx-count ?t]` binds the tx-count of the `:person/age` fact. With several patterns on that entity, the fact comes from the last of them the planner runs before the pseudo-attribute pattern, so the answer can depend on the plan ([#594](https://github.com/project-minigraf/minigraf/issues/594)). A pseudo-attribute pattern with no such pattern before it matches every visible fact of its entity, one row each. `:db/valid-at` binds the query's valid time (`nil` under `:any-valid-time`), once per visible fact of the entity.
 <!-- @end -->
 
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 `:db/valid-from`, `:db/valid-to`, `:db/tx-count` and `:db/tx-id` (which need `:valid-at :any-valid-time`) read the metadata of one fact: the fact matched by their **source**, the nearest pattern **before** them in the `:where` text with the same entity term and a stored attribute (a keyword, or a variable as in `[?e ?a _]`). `[?e :person/name ?n] [?e :person/age ?a] [?e :db/tx-count ?t]` binds the tx-count of the `:person/age` fact, whatever order the planner runs the patterns in.
 
 - **Same entity term.** The same variable, the same `$slot`, or constants naming the same entity (`:alice` and its UUID). `?e` and `:alice` are not the same term even when `?e` is `:alice`; `_` and `?_x` are never the same as anything.
@@ -510,7 +510,7 @@ The keyword-or-ref rule applies to the top-level `:where` of a query; `or` branc
 
 ---
 
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 ## Ordering and limiting results
 
 ```datalog
@@ -607,7 +607,7 @@ Override the database-level `OpenOptions` complexity limits for a single query:
 ```
 
 Both keys are optional and order-independent. Values must be positive integers (≥ 1).
-<!-- @until v3.0.0 -->
+<!-- @until v3.0.0-alpha -->
 Omitting a key falls back to the `OpenOptions` value for that limit.
 
 - `:max-derived-facts N` — caps how many facts the recursive rule engine can derive
@@ -620,12 +620,12 @@ Omitting a key falls back to the `OpenOptions` value for that limit.
   with `INT-020` (#528). Raise it above the live facts plus the derived ones. Queries
   without rules are not limited by this value.
 <!-- @end -->
-<!-- @range v2.0.5..v3.0.0 -->
+<!-- @range v2.0.5..v3.0.0-alpha -->
 - `:max-results N` — caps how many facts the rules of a query may derive in total;
   the database's own facts do not count. Queries without rules are not limited by
   this value, and results are never truncated: the query fails with `INT-020`.
 <!-- @end -->
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 There is one limit (#553):
 
 - `:max-derived-facts N` — caps how many facts the rules of a query may derive in
@@ -639,14 +639,14 @@ Either key replaces the `OpenOptions` limit for that query; with neither, the
 `OpenOptions` limit applies. Before v3.0.0, `:max-derived-facts` capped the facts
 derived in one iteration and `:max-results` the total.
 <!-- @end -->
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 The embedder can refuse these keywords: a database opened with
 `OpenOptions::allow_overrides` not listing a keyword's `Overridable` variant refuses
 any query using it with `API-025`, whatever its value (#869; see
 [Performance Tuning](performance-tuning#configuration-knobs)). The default allows both,
 and `:max-iterations` below.
 <!-- @end -->
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 
 ### `:query-memory-limit` — per-query memory limit
 
@@ -786,14 +786,14 @@ Exclude outer bindings when there *exists* some assignment to inner-only variabl
 
 **Safety constraint**: every variable in `join_vars` must be bound by an outer clause — enforced at parse time. Nesting `not-join` inside `not` or another `not-join` is rejected.
 
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 ### Comparing with the outer row
 
 A body takes from the outer row every variable it names (`not`) or its join variables (`not-join`), and compares them with the facts it matches as joins compare them (see [Join rules](#join-rules)): floats by IEEE `==`, so `0.0` equals `-0.0` and NaN equals nothing, and a keyword equals a ref to the entity it names. This holds whatever the body holds (patterns, expressions, rule calls) and wherever it appears (a query, an `or` branch, a rule body). A float *constant* written in the body matches equal floats only ([#706](https://github.com/project-minigraf/minigraf/issues/706)). A `:db/valid-at` pattern in a body binds the query's valid time, as it does outside.
 
 An expression that fails on a body row (a type mismatch, a division by zero) drops that row, so it cannot exclude the outer row. An unknown predicate in a body fails the query with `QRY-007` when it opens. Before v3.0.0 it failed on every body row, so the `not` kept every outer row ([#551](https://github.com/project-minigraf/minigraf/issues/551)).
 <!-- @end -->
-<!-- @until v3.0.0 -->
+<!-- @until v3.0.0-alpha -->
 A body whose only clauses are patterns compares the outer row's values as joins do. A body with an expression, a body in an `or` branch or rule, or one in a query that calls a rule, substitutes each outer value into its patterns as a constant, so an imported float matches within `f64::EPSILON` ([#546](https://github.com/project-minigraf/minigraf/issues/546)).
 <!-- @end -->
 
@@ -851,14 +851,14 @@ Each branch (or a single clause) may contain any `WhereClause`: `Pattern`, `Rule
 - `or`: all branches must introduce the same set of new variable names. Mismatched sets → parse error.
 - `or-join`: all `join_vars` must be bound by a preceding clause → parse error if not.
 
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 ### How branches meet the outer row
 
 An `or` and an `or-join` run after every other clause of their clause list except the `not`s that need what they bind, in text order. For each outer row, a branch takes from it every variable the branch names (`or`) or its join variables (`or-join`), and compares them with the facts it matches as joins compare them (see [Join rules](#join-rules)): floats by IEEE `==`, and a keyword equals a ref to the entity it names. The outer row's value is the one kept. A branch that does not name a variable constrains nothing about it: `(or-join [?e] [?x :a 1] [?e :b 2])` keeps every outer row when some entity has `:a 1`. The rows an `or` / `or-join` returns are distinct: two rows with equal values in every variable bound so far are one row (`0.0` equals `-0.0`; a keyword never equals a ref).
 
 Inside a branch, clauses run in the order they do in a `:where`, so a `not` or nested `or` in a branch sees a variable an expression of the branch binds. Over `[:x :n 1] [:y :n 2] [:z :n 5]`, `[:find ?e :where [?e :n ?v] (or-join [?e ?v] (and [(+ ?v 1) ?w] (not [?f :n ?w])) [?e :n 5])]` returns `:y` and `:z`. Before v3.0.0 a branch ran its `not`s before its expressions, so that `not` saw `?w` unbound, matched any fact, and the query returned `:z` only ([#551](https://github.com/project-minigraf/minigraf/issues/551)).
 <!-- @end -->
-<!-- @until v3.0.0 -->
+<!-- @until v3.0.0-alpha -->
 A branch with no `not`, no expression reading an outer variable and no pseudo-attribute reading an outer pattern is evaluated alone and joined to the outer rows by exact value equality, so a keyword never meets a ref to the entity it names, branches naming different outer variables meet no outer row, and an `or-join` branch that does not bind every join variable matches nothing. Other branches start from each outer row and compare as joins do ([#546](https://github.com/project-minigraf/minigraf/issues/546)).
 <!-- @end -->
 
@@ -868,12 +868,12 @@ A branch with no `not`, no expression reading an outer variable and no pseudo-at
 
 Scalar aggregates appear in the `:find` clause as `(func ?var)`. All aggregates skip `null` values silently (SQL semantics).
 
-<!-- @until v3.0.0 -->
+<!-- @until v3.0.0-alpha -->
 **Supported functions**: `count`, `count-distinct`, `sum`, `sum-distinct`, `min`, `max`
 
 `avg` requires `:over`; it is available only as a window function.
 <!-- @end -->
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 **Supported functions**: `count`, `count-distinct`, `sum`, `sum-distinct`, `avg`, `min`, `max`
 
 `(avg ?v)` averages only Integer and Float values, skipping nil and every nonnumeric value. Its divisor is the numeric count; `(count ?v)` also counts nonnumeric values. The result is always Float when any number is present. An existing group with no numbers returns nil.
@@ -934,22 +934,22 @@ When the `:find` clause mixes plain variables and aggregates, the plain variable
 | `count` / `count-distinct` | `[[0]]` | empty set |
 | `sum` / `min` / `max` | empty set | empty set |
 
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 A query containing `avg` also returns no rows when nothing matches, even alongside `count` or with `:with`. This differs from an existing group whose arguments are all nil or nonnumeric: its average is nil.
 <!-- @end -->
 
 ### Type rules
 
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 - `avg`: Float for any numeric population; nil for an existing group without numbers. Skip nil and nonnumeric arguments.
 <!-- @end -->
 
-<!-- @until v3.0.0 -->
+<!-- @until v3.0.0-alpha -->
 - `sum` / `sum-distinct`: Integer inputs → Integer result; any Float input → Float result (widening). Non-numeric, non-null values → runtime error.
 - `min` / `max`: Comparable types (Integer, Float, String). Mixing Integer and Float → runtime error. Non-comparable types (Boolean, Ref, Keyword) → runtime error.
 <!-- @end -->
 
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 - `sum` / `sum-distinct` take Integer and Float values and skip nil and every
   nonnumeric type. Integer-only input gives Integer; any numeric Float gives
   Float. An existing group without numbers gives Integer(0).
@@ -985,7 +985,7 @@ groups after min/max drops, and a retained Sort still reads all input. This
 optimization does not change the aggregate value rules above.
 <!-- @end -->
 
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 ### Exact, order-independent results
 
 An aggregate's answer does not depend on the order in which the query produces its rows:
@@ -1031,20 +1031,20 @@ Window functions appear in the `:find` clause as `(func ?v :over (...))`. They a
 | `rank :over (…)` | none | Rank within partition (ties share rank, next rank skips) |
 | `row-number :over (…)` | none | Sequential 1-based row number within partition |
 
-<!-- @until v3.0.0 -->
+<!-- @until v3.0.0-alpha -->
 `lag` and `lead` are not supported in this version.
 <!-- @end -->
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 `lag` and `lead` are also supported. `(lag ?v :over (:order-by ?o))` reads `?v` from the immediately preceding row in the ordered partition; `lead` reads the next row. Both require a value argument and return `nil` at a partition edge. They accept the same optional `:partition-by ?p` and `:desc` modifiers. There is no offset or explicit default argument in v3.0.0. Without `:over`, `(lag ?v)` and `(lead ?v)` remain names a user may register as ordinary aggregates. With `:over`, the built-in runs even if a user aggregate has the same name.
 <!-- @end -->
 
-<!-- @until v3.0.0 -->
+<!-- @until v3.0.0-alpha -->
 Frame semantics: all window functions use **unbounded-preceding** (accumulate from the first row in the partition up to and including the current row). Sliding frames (`:rows N preceding`) are deferred to a future release.
 
 Rows with equal `:order-by` values keep the order the query produced them in, so their `row-number` and running values can depend on the query plan. Keywords, refs and booleans do not sort: any two of them compare equal.
 
 <!-- @end -->
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 #### Order, ties and peers
 
 Each partition is sorted by its `:order-by` value under one order of all values: numbers by numeric value (an integer before an equal float, `-0.0` before `0.0`, NaN after every other number), then strings, booleans (`false` first), refs, keywords (by text) and `nil`. `:desc` reverses it.
@@ -1060,7 +1060,7 @@ The answer is the same on every query plan.
 
 <!-- @end -->
 
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 #### Bounded row frames
 
 Add `:rows N preceding` inside `:over` to include the current row and at most `N` preceding **physical rows** in the sorted partition. `N` is a nonnegative integer literal up to 9223372036854775807. `:rows 0 preceding` uses only the current row. Frames truncate at the start of a partition and reset for each partition. `:rows` and the other `:over` options can appear in any order.
@@ -1085,7 +1085,7 @@ Rows with `nil` or nonnumeric values still occupy positions. `count` skips `nil`
 
 ### Examples
 
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 ```datalog
 ;; Previous and next salary in each department, ordered by hire date.
 (query [:find ?e ?dept ?hire ?salary
@@ -1124,11 +1124,11 @@ Rows with `nil` or nonnumeric values still occupy positions. `count` skips `nil`
 
 When a `:find` clause contains both plain aggregates (e.g. `(count ?e)`) and window functions (e.g. `(rank :over (...))`), aggregation runs first — collapsing rows into one per group — and then window functions annotate the collapsed rows.
 
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 A window in such a query reads the grouped rows, which hold only the plain `:find` variables, so its argument, `:partition-by` and `:order-by` must be plain `:find` variables; anything else fails to parse with `PRS-082`. `:with` variables do not group when `:find` holds a window.
 
 <!-- @end -->
-<!-- @until v3.0.0 -->
+<!-- @until v3.0.0-alpha -->
 A window variable that is not a plain `:find` variable reads `nil` on every grouped row.
 
 <!-- @end -->
@@ -1136,15 +1136,15 @@ A window variable that is not a plain `:find` variable reads `nil` on every grou
 ### Type rules
 
 - `sum`: Integer while every number so far is an integer, otherwise Float. `avg`: Float. Both skip values that are not numbers.
-<!-- @until v3.0.0 -->
+<!-- @until v3.0.0-alpha -->
 - `min` / `max`: compare Integer, Float and String values; of two values they cannot compare, the first seen is kept.
 <!-- @end -->
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 - `min` / `max`: any values, by the order above.
 <!-- @end -->
 - `rank` / `row-number`: always return `Integer`.
 - `count`: always returns `Integer`, counts non-null rows only.
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 - `lag` / `lead`: return the adjacent row's value, of any type, or `nil` at a partition edge.
 <!-- @end -->
 
@@ -1196,7 +1196,7 @@ Custom aggregates also work in `:over` window clauses:
                [?e :employee/score ?score]])
 ```
 
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 The names `lag` and `lead` are exceptions in a window clause: `:over` selects the built-in even if a custom aggregate with that name is registered. Their plain aggregate forms still call the registered function.
 <!-- @end -->
 
@@ -1222,17 +1222,17 @@ Use in a `:where` clause as a single-argument filter:
 ### Runtime Resolution
 
 Unknown function names in `:find` aggregates, `:over` window clauses, and `[(name? ?var)]` filter expressions are **not rejected at parse time** — the parser emits `WindowFunc::Udf(name)`, `UnaryOp::Udf(name)`, etc. and defers validation to execution. If the name is not registered when the query runs, the executor returns an `Err` with a clear message.
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 
 Aggregate and window function names are resolved when the query starts, before any row is read: an unknown aggregate fails with `QRY-010` and an unknown window function with `QRY-011`, even on an empty database or when no row matches. So is every predicate the query names, at any depth (an `or` branch, a `not` / `not-join` body, an `or` branch of a rule the query evaluates): an unknown one fails with `QRY-007` ([#551](https://github.com/project-minigraf/minigraf/issues/551)).
 <!-- @end -->
-<!-- @until v3.0.0 -->
+<!-- @until v3.0.0-alpha -->
 
 An unknown aggregate or window function is only reported once a row reaches it (as `INT-029` / `INT-030`); a query where no row matches returns an empty result instead. An unknown predicate in an `or` branch is reported only when a row reaches it, and one in a `not` / `not-join` body makes the body match nothing, so the `not` keeps every outer row.
 <!-- @end -->
 
 This means queries referencing UDFs can be parsed and stored before the UDF is registered, and will succeed once registration occurs.
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 
 ### Functions That Can Fail
 
@@ -1372,7 +1372,7 @@ or a ref keep no row.
 
 <!-- @end -->
 
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 A filter is a list inside a vector. A bare list in `:where` is a rule call, and a rule's
 name is a symbol that is neither a variable nor an operator, so `(< ?age 30)` without
 the vector fails with `PRS-097`.
@@ -1398,7 +1398,7 @@ An arithmetic binding evaluates the expression and binds the result to an output
 [(string? ?v) ?is-str]
 ```
 
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 When another clause also binds the output variable, the binding is a test: the row is kept only if the result equals the variable's value (floats by IEEE `==`, so `0.0` equals `-0.0`; an integer never equals a float; NaN equals nothing), whatever order the planner runs the clauses in.
 
 ```datalog
@@ -1411,7 +1411,7 @@ When another clause also binds the output variable, the binding is a test: the r
 ```
 <!-- @end -->
 
-<!-- @until v3.0.0 -->
+<!-- @until v3.0.0-alpha -->
 An expression binding replaces the variable's value where the planner runs it, even when another clause also binds it.
 <!-- @end -->
 
@@ -1434,7 +1434,7 @@ Combine with aggregation:
 
 **Type predicates** (return `Boolean`): `string?` `integer?` `float?` `boolean?` `nil?`
 
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 **Set predicates** (return `Boolean`): `in?` `not-in?` `any-in?` `all-in?` `none-in?` ([Sets](#sets))
 
 <!-- @end -->
@@ -1455,7 +1455,7 @@ All `?var` references in an expression clause must be bound by earlier `:where` 
 
 ---
 
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 ## Sets
 
 ### Set values
@@ -1560,7 +1560,7 @@ Rules define named relations that can be used in queries. They support recursion
 
 A rule invocation takes one or two arguments, for example `(tagged ?e)` or `(reachable ?a ?b)`. An invocation with more arguments fails at query time with `INT-028`.
 
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 A rule head is the rule's name followed by variables. A name that is a variable or an
 operator fails with `PRS-105`, and a head argument that is not a variable, such as
 `(rule [(r ?a :c) …])`, with `PRS-114`; bind the variable in the body instead,
@@ -1609,7 +1609,7 @@ Parse and validate a query once; execute it many times with different bind value
 
 ### Bind slot positions and permitted types
 
-<!-- @until v3.0.0 -->
+<!-- @until v3.0.0-alpha -->
 | Position | Permitted `BindValue` variants |
 |---|---|
 | Entity in pattern (`[$entity :attr ?v]`) | `Entity(Uuid)` |
@@ -1617,7 +1617,7 @@ Parse and validate a query once; execute it many times with different bind value
 | `:as-of $tx` | `TxCount(u64)`, `Timestamp(i64)` |
 | `:valid-at $date` | `Timestamp(i64)`, `AnyValidTime` |
 <!-- @end -->
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 | Position | Permitted `BindValue` variants |
 |---|---|
 | Entity in pattern (`[$entity :attr ?v]`) | `Entity(Uuid)`, `Val(Value::Ref(Uuid))` |
@@ -1665,10 +1665,10 @@ let r2 = pq.execute(&[
 - `PreparedQuery` holds `Arc` clones of the live fact store — each `execute()` sees the current state (including facts transacted after `prepare()`)
 - `db.execute(str)` string API is unchanged — no breaking change
 - `BindValue::AnyValidTime` is the programmatic equivalent of writing `:any-valid-time` in the query string
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 - In the browser, `BrowserDb.prepare(text)` returns a `BrowserPreparedQuery` with `execute(bindings)` (JSON, like `execute`) and `query(bindings)` (a `BrowserCursor`). Bindings are an object of slot name to a boolean, a `number` (an integer when `Number.isInteger`, else a float), a `bigint`, a string, `null`, or a `{ type, value }` form for the other kinds: `{ type: 'float', value: 2 }`, `'keyword'`, `'ref'`, `'entity'`, `'txCount'`, `'timestamp'` and `{ type: 'anyValidTime' }`. See [Tutorial 8](tutorial-08-prepared-queries#in-the-browser).
 <!-- @end -->
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 
 ### Cursors
 
@@ -1699,10 +1699,10 @@ tx.commit()?;   // or tx.rollback()
 
 All operations within a `WriteTransaction` are atomic. On rollback or drop without commit, all changes are discarded.
 
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 When several statements in one `WriteTransaction` write the same `(entity, attribute, value)`, in any mix of `transact` and `retract`, the last of them decides it at commit. A fact retracted and then asserted again in one transaction is live after `commit()`, as it reads inside the transaction. Two windows of one fact in separate statements commit the later window. Two windows of one fact inside one `transact` fail with `API-011`; `tx.execute()` stages nothing for that statement and the transaction stays usable.
 <!-- @end -->
-<!-- @until v3.0.0 -->
+<!-- @until v3.0.0-alpha -->
 Known issue ([#477](https://github.com/project-minigraf/minigraf/issues/477)): the commit stamps every record with one transaction number, and a retraction always wins. A fact retracted and then asserted again in one `WriteTransaction` reads as live before `commit()` and is gone after it. Fixed in v3.0.0.
 <!-- @end -->
 
@@ -1724,20 +1724,20 @@ Multi-line input is supported — press Enter on an incomplete expression to con
 
 ## Constraints and Limits
 
-<!-- @until v3.0.0 -->
+<!-- @until v3.0.0-alpha -->
 - **Max fact size (file-backed)**: 4 080 serialised bytes per fact. Facts that exceed this are rejected at insertion with a clear error. In-memory databases have no limit.
 <!-- @end -->
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 - **Max value sizes (file-backed)**: a string value up to 4,068 bytes, whatever the rest of the fact; an attribute name or keyword value up to 1,024 bytes. Both are checked when the transaction is written and fail with `WAL-003`, which names the value. In-memory databases have no limit.
 <!-- @end -->
 - **Entities**: UUIDs internally; keywords in the REPL resolve to stable per-session UUIDs.
 - **Timestamps**: UTC only (`"2024-01-15T10:00:00Z"` or date-only `"2024-01-15"`).
 - **Rule arity**: rule invocations take one or two arguments (`INT-028` otherwise).
 - **Stratified negation** (`not` / `not-join`) supported.
-<!-- @until v3.0.0 -->
+<!-- @until v3.0.0-alpha -->
 - **Scalar aggregation** (`count`, `count-distinct`, `sum`, `sum-distinct`, `min`, `max`, `:with`) supported.
 <!-- @end -->
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 - **Scalar aggregation** (`count`, `count-distinct`, `sum`, `sum-distinct`, `avg`, `min`, `max`, `:with`) supported.
 <!-- @end -->
 - **Arithmetic & predicate expressions** (`[(< ?v 100)]`, `[(+ ?a ?b) ?c]`, string/type predicates) supported.

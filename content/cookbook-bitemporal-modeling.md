@@ -169,7 +169,7 @@ in [Audit and Time-Travel Idioms](cookbook-time-travel).
 - Minigraf places no uniqueness constraint on attribute values across valid-time ranges — overlapping periods are fully supported
 - To enforce "at most one active value at a time", validate at the application layer before transacting
 - Use `:valid-at :any-valid-time` to see all periods including non-overlapping historical ones
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 - The two periods here are different values, so they are different facts. One fact (the same entity, attribute *and* value) has only one current window: asserting `[:alice :role :project-lead]` again with another window replaces the first. To record the same value over two separate periods, give each period its own entity (for example an `:assignment` entity with `:assignment/role` and its own window), or read the earlier period with `:as-of`.
 <!-- @end -->
 
@@ -181,7 +181,7 @@ in [Audit and Time-Travel Idioms](cookbook-time-travel).
 
 **Problem:** Record the real-world end of a situation that was modeled as open-ended.
 
-<!-- @until v3.0.0 -->
+<!-- @until v3.0.0-alpha -->
 ```datalog
 ;; Alice left StartupCo on 2025-12-31
 ;; Step 1: retract the open-ended fact
@@ -200,7 +200,7 @@ in [Audit and Time-Travel Idioms](cookbook-time-travel).
 
 **Visualize:** [Open this recipe in the time travel visualizer →](https://project-minigraf.github.io/minigraf-visualizer/#data=KHRyYW5zYWN0IHs6dmFsaWQtZnJvbSAiMjAyMy0wNi0wMSJ9CiAgICAgICAgICBbWzphbGljZSA6d29ya3MtYXQgOnN0YXJ0dXBjb11dKQoocmV0cmFjdCBbWzphbGljZSA6d29ya3MtYXQgOnN0YXJ0dXBjb11dKQoodHJhbnNhY3Qgezp2YWxpZC1mcm9tICIyMDIzLTA2LTAxIiA6dmFsaWQtdG8gIjIwMjUtMTItMzEifQogICAgICAgICAgW1s6YWxpY2UgOndvcmtzLWF0IDpzdGFydHVwY29dXSk&title=Closing+an+open-ended+fact&tx=3&e=:alice&view=map)
 <!-- @end -->
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 ```datalog
 ;; Alice joined StartupCo on 2023-06-01 (open-ended)
 (transact {:valid-from "2023-06-01"}
@@ -224,7 +224,7 @@ in [Audit and Time-Travel Idioms](cookbook-time-travel).
 
 **Problem:** Know when to use error correction (Recipe 4) vs. valid-time bounding (Recipe 7).
 
-<!-- @until v3.0.0 -->
+<!-- @until v3.0.0-alpha -->
 ```datalog
 ;; ERROR CORRECTION — the original value was WRONG
 ;; Preserve the original valid-from in the replacement
@@ -249,7 +249,7 @@ in [Audit and Time-Travel Idioms](cookbook-time-travel).
 
 **Visualize:** [Open this recipe in the time travel visualizer →](https://project-minigraf.github.io/minigraf-visualizer/#data=KHRyYW5zYWN0IHs6dmFsaWQtZnJvbSAiMjAyNC0wMS0wMSJ9IFtbOmFsaWNlIDpzYWxhcnkgNzUwMDBdXSkKKHRyYW5zYWN0IHs6dmFsaWQtZnJvbSAiMjAyMy0wNi0wMSJ9IFtbOmFsaWNlIDp3b3Jrcy1hdCA6c3RhcnR1cGNvXV0pCihyZXRyYWN0IFtbOmFsaWNlIDpzYWxhcnkgNzUwMDBdXSkKKHRyYW5zYWN0IHs6dmFsaWQtZnJvbSAiMjAyNC0wMS0wMSJ9ICA7OyBzYW1lIHN0YXJ0IGRhdGUgYXMgdGhlIHdyb25nIGZhY3QKICAgICAgICAgIFtbOmFsaWNlIDpzYWxhcnkgODAwMDBdXSkKKHJldHJhY3QgW1s6YWxpY2UgOndvcmtzLWF0IDpzdGFydHVwY29dXSkKKHRyYW5zYWN0IHs6dmFsaWQtZnJvbSAiMjAyMy0wNi0wMSIgOnZhbGlkLXRvICIyMDI1LTEyLTMxIn0KICAgICAgICAgIFtbOmFsaWNlIDp3b3Jrcy1hdCA6c3RhcnR1cGNvXV0pCih0cmFuc2FjdCB7OnZhbGlkLWZyb20gIjIwMjYtMDEtMTUifQogICAgICAgICAgW1s6YWxpY2UgOndvcmtzLWF0IDpuZXh0Y29ycF1dKQ&title=Correction+vs.+lifecycle+end&vt=any&e=:alice&view=map)
 <!-- @end -->
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 ```datalog
 ;; ERROR CORRECTION — the original value was WRONG
 ;; Withdraw it, and assert the right value with the original valid-from

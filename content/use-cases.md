@@ -6,10 +6,10 @@ order: 40
 ---
 Minigraf is designed for three primary deployment targets: AI agents, mobile apps, and WASM/browser. All three benefit from the same core properties — single-file, embedded, zero-configuration, bi-temporal.
 
-<!-- @until v3.0.0 -->
+<!-- @until v3.0.0-alpha -->
 **Support tiers.** The Rust crate and the Python binding are **Tier 1**: fully tested. Node.js, browser WASM, WASI, Java/JVM, Android, Swift and C are **Tier 2 (experimental)**: built and smoke-tested in their own repositories. Tier 1 platforms are Linux (ext4, xfs), macOS (APFS) and Windows (NTFS) on local disk. See [support tiers](https://github.com/project-minigraf/minigraf/blob/main/PHILOSOPHY.md#support-tiers) and, before adopting, the [known issues in the current release](https://github.com/project-minigraf/minigraf/issues/421).
 <!-- @end -->
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 **Support tiers.** The Rust crate, the Python binding and browser WASM are **Tier 1**: fully tested. Node.js, WASI, Java/JVM, Android, Swift and C are **Tier 2 (experimental)**: built and smoke-tested in their own repositories. Tier 1 platforms are Linux (ext4, xfs), macOS (APFS) and Windows (NTFS) on local disk. See [support tiers](https://github.com/project-minigraf/minigraf/blob/main/PHILOSOPHY.md#support-tiers) and, before adopting, the [known issues in the current release](https://github.com/project-minigraf/minigraf/issues/421).
 <!-- @end -->
 
@@ -148,7 +148,7 @@ Mobile data is inherently eventually consistent. A user records a fact offline, 
 ;; => 80.5
 ```
 
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 For a series of measurements modeled as separate reading entities, `lag` puts the previous reading's weight next to each reading for the same user. The first reading per user gets `nil`:
 
 ```datalog
@@ -160,7 +160,7 @@ For a series of measurements modeled as separate reading entities, `lag` puts th
 ```
 <!-- @end -->
 
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 For a moving average of the current and up to two prior readings per user, use a bounded row frame. Readings with the same measurement time are separate rows in a deterministic order:
 
 ```datalog
@@ -199,14 +199,14 @@ Minigraf ships native bindings for both mobile platforms via [UniFFI](https://gi
 
 The AAR is published to Maven Central. In your module `build.gradle.kts`:
 
-<!-- @until v3.0.0 -->
+<!-- @until v3.0.0-alpha -->
 ```kotlin
 dependencies {
     implementation("io.github.project-minigraf:minigraf-android:2.0.4")
 }
 ```
 <!-- @end -->
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 ```kotlin
 dependencies {
     implementation("io.github.project-minigraf:minigraf-android:3.0.0")
@@ -218,13 +218,13 @@ See [minigraf-android](https://github.com/project-minigraf/minigraf-android) for
 
 ##### 2 — Use in Kotlin
 
-<!-- @until v3.0.0 -->
+<!-- @until v3.0.0-alpha -->
 ```kotlin
 import uniffi.minigraf_ffi.MiniGrafDb
 import uniffi.minigraf_ffi.MiniGrafException
 ```
 <!-- @end -->
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 ```kotlin
 import io.github.project_minigraf.minigraf.MiniGrafDb
 import io.github.project_minigraf.minigraf.MiniGrafException
@@ -313,7 +313,7 @@ val rows = withContext(Dispatchers.IO) {
 
 The Swift package lives in [minigraf-swift](https://github.com/project-minigraf/minigraf-swift).
 
-<!-- @until v3.0.0 -->
+<!-- @until v3.0.0-alpha -->
 In Xcode: **File → Add Package Dependencies**, enter `https://github.com/project-minigraf/minigraf-swift` and select **Up to Next Major Version** from `2.0.4`.
 
 Or add it directly to your `Package.swift`:
@@ -335,7 +335,7 @@ targets: [
 
 Use 2.0.1 or later. Earlier semver tags in minigraf-swift point at a manifest with a placeholder checksum and do not resolve; see the [minigraf-swift README](https://github.com/project-minigraf/minigraf-swift).
 <!-- @end -->
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 In Xcode: **File → Add Package Dependencies**, enter `https://github.com/project-minigraf/minigraf-swift` and select **Up to Next Major Version** from `3.0.0`.
 
 Or add it directly to your `Package.swift`:
@@ -463,10 +463,10 @@ Browser apps built on a local-first architecture face the same eventual-consiste
 
 ### Integration (Phase 8)
 
-<!-- @until v3.0.0 -->
+<!-- @until v3.0.0-alpha -->
 > **Support tier 2 (experimental).** Built and smoke-tested in its own repository, released in lock-step with every core release. See [support tiers](https://github.com/project-minigraf/minigraf/blob/main/PHILOSOPHY.md#support-tiers).
 <!-- @end -->
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 > **Support tier 1.** Fully tested and released at the same time as every core release. The IndexedDB backend is Tier 1; the OPFS backend (v3.0.0) starts at Tier 2 until it has shipped. See [support tiers](https://github.com/project-minigraf/minigraf/blob/main/PHILOSOPHY.md#support-tiers).
 <!-- @end -->
 
@@ -523,7 +523,7 @@ const query = JSON.parse(await db.execute(
 | `query` | `{"variables": [...], "results": [[...]]}` |
 | `rule` | `{"ok": true}` |
 
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 #### Reading large results in batches
 
 `query()` opens a `BrowserCursor` and returns it synchronously, for results you want to read a batch at a time. The answer is fixed when the cursor opens.
@@ -543,7 +543,7 @@ try {
 `cursor.vars()` returns the `:find` variables. Only queries are accepted: `transact`, `retract` and `rule` throw `API-012`, and a query with `$slot` bind slots throws `API-010`.
 
 <!-- @end -->
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 #### User functions
 
 Register JavaScript predicates and aggregates, then use them in queries as you would the Rust ones ([reference](datalog-reference#in-the-browser)):
@@ -582,7 +582,7 @@ const bytes = new Uint8Array(await file.arrayBuffer());
 await db.importGraph(bytes);
 ```
 
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 #### OPFS in a dedicated worker
 
 `await BrowserDb.openOpfs(name)` stores one real `<name>.graph` file in the
@@ -614,13 +614,13 @@ after meta rot. See [durability and recovery](durability#browser-storage-modes).
 - **Single-threaded**: Runs on the main thread or in a Web Worker; no shared state between workers.
 - **Install**: `npm install @minigraf/browser`
 
-<!-- @range v2.0.12..v3.0.0 -->
+<!-- @range v2.0.12..v3.0.0-alpha -->
 #### Durability when an IndexedDB write fails
 
 `BrowserDb` stores each write in one IndexedDB transaction, and that transaction lands whole or not at all. When it fails (for example `QuotaExceededError`), the write rejects with `[STG-048]` and the handle is *failed*: every later `execute` write, `checkpoint` and `importGraph` rejects with `[STG-046]` and changes nothing. Queries, rule registration and `exportGraph()` keep working. `exportGraph()` exports the in-memory state, including the rejected write, so it does not acknowledge durability. Reopen the database to recover: it holds the state from before the failed write, never part of it ([#894](https://github.com/project-minigraf/minigraf/issues/894)).
 <!-- @end -->
 
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 #### Durability when an IndexedDB write fails
 
 `BrowserDb` stores each write in one IndexedDB transaction, and that transaction lands whole or not at all. When it fails (for example `QuotaExceededError`), the write rejects with `[STG-048]` and the handle is *failed*: every later `execute` write, `commit()`, `checkpoint` and `importGraph` rejects with `[STG-046]`, starts no IndexedDB transaction and changes nothing, as on native and OPFS. A flush waits for the flushes of earlier writes and is never sent if one of them failed; `checkpoint()` resolves only once every earlier write is stored. Queries, cursors, prepared queries, rule registration, `beginWrite()` staging, `exportGraph()` and `close()` keep working. Work applied in memory before the failure stays readable, and `exportGraph()` includes it, so it does not acknowledge durability. Reopen the database to recover: it holds the state from before the failed write, never part of it. A failed `BrowserDb.open()` migration write rejects with `[STG-048]` and returns no handle ([#894](https://github.com/project-minigraf/minigraf/issues/894)).
@@ -722,10 +722,10 @@ Use `MINIGRAF_WASI_WASM_PATH` or the `wasmPath` option to point the loader at an
 
 Both platforms support WASI. Build the binary as above and follow the platform's WASM deployment guide. Note that these platforms' WASI support is evolving — check the respective documentation for the latest compatibility status.
 
-<!-- @until v3.0.0 -->
+<!-- @until v3.0.0-alpha -->
 The `wasm` feature flag already gates `optimizer.rs` to keep the browser binary lean.
 <!-- @end -->
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 Every build, browser and WASI included, orders query clauses by selectivity; no answer depends on that order. The `wasm` feature flag is deprecated and does nothing.
 <!-- @end -->
 
@@ -791,7 +791,7 @@ See the [minigraf-node README](https://github.com/project-minigraf/minigraf-node
 
 Minigraf for Java and Kotlin ships as `io.github.project-minigraf:minigraf-jvm` on Maven Central — a fat JAR with embedded native libraries. No Rust toolchain required.
 
-<!-- @until v3.0.0 -->
+<!-- @until v3.0.0-alpha -->
 ```kotlin
 // build.gradle.kts
 dependencies {
@@ -799,7 +799,7 @@ dependencies {
 }
 ```
 <!-- @end -->
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 ```kotlin
 // build.gradle.kts
 dependencies {
@@ -808,12 +808,12 @@ dependencies {
 ```
 <!-- @end -->
 
-<!-- @until v3.0.0 -->
+<!-- @until v3.0.0-alpha -->
 ```kotlin
 import uniffi.minigraf_ffi.MiniGrafDb
 ```
 <!-- @end -->
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 ```kotlin
 import io.github.project_minigraf.minigraf.MiniGrafDb
 ```
@@ -837,13 +837,13 @@ Minigraf for C ships as platform tarballs on the minigraf-c GitHub Releases — 
 
 Download from [minigraf-c releases](https://github.com/project-minigraf/minigraf-c/releases). Assets are named `minigraf-c-<version>-<platform>` for `linux-x86_64`, `linux-aarch64`, `macos-universal2` (`.tar.gz`) and `windows-x86_64` (`.zip`):
 
-<!-- @until v3.0.0 -->
+<!-- @until v3.0.0-alpha -->
 ```sh
 # Linux x86_64
 curl -L https://github.com/project-minigraf/minigraf-c/releases/download/v2.0.4/minigraf-c-v2.0.4-linux-x86_64.tar.gz | tar xz
 ```
 <!-- @end -->
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 ```sh
 # Linux x86_64
 curl -L https://github.com/project-minigraf/minigraf-c/releases/download/v3.0.0/minigraf-c-v3.0.0-linux-x86_64.tar.gz | tar xz
@@ -863,7 +863,7 @@ minigraf_close(db);
 
 Memory contract mirrors SQLite: `minigraf_execute` returns a heap-allocated string; call `minigraf_string_free` to release it. See the [minigraf-c README](https://github.com/project-minigraf/minigraf-c) for the full API.
 
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 ---
 
 ## Write transactions in every binding

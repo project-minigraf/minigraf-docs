@@ -37,6 +37,12 @@ Text for v2.0.3 up to (not including) v3.0.0.
 <!-- @end -->
 ```
 
+- Versions accept `vMAJOR.MINOR.PATCH` and the suffixes `-alpha`, `-alpha2` through
+  `-alpha99`, `-beta`, `-beta2` through `-beta99`, and `-rc1` through `-rc9`.
+  Dotted suffixes, build metadata, and other suffixes are rejected.
+- Annotate changes with the first version that ships them, including its prerelease suffix.
+  `@since v3.0.0-alpha` includes alpha and later versions; `@since v3.0.0` starts at the
+  final release and excludes all its prereleases. `@until` and `@range` ends are exclusive.
 - Annotations go on their own lines and wrap whole blocks (paragraphs, lists, tables, code
   blocks). A table or list cut in half by an annotation renders as two. To change one row of a
   table, put the whole table in both variants.
@@ -54,7 +60,11 @@ minigraf repository at each version's git ref (`[[snapshot]]` in `site.toml`).
 
 Add a `[[version]]` entry to `site.toml` with the tag and release date. For an unreleased
 version, set `released = false` and `git_ref` to its branch (e.g. `origin/v3`); when it ships,
-remove both and add the date.
+remove both and add the date. A published prerelease gets its own entry with the immutable
+tag and date, alongside the development preview. Add it only once the tag is available in
+the source clone: snapshot reads require it. `/latest/` follows the newest released stable
+version; prereleases are labelled in the picker and banner. See [DESIGN.md](DESIGN.md) for
+the v3 branch move and alpha rollout.
 
 ## Building
 

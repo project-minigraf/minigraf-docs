@@ -12,7 +12,7 @@ understand where time is spent.
 
 ## Cost Model
 
-<!-- @until v3.0.0 -->
+<!-- @until v3.0.0-alpha -->
 | Operation | Cost | Notes |
 |---|---|---|
 | Insert / retract (any DB size) | O(1) | WAL append; independent of `.graph` size |
@@ -29,7 +29,7 @@ understand where time is spent.
 | Open (file-backed) | O(facts) | Page-cache warming; B+tree roots loaded lazily |
 | Checkpoint | O(facts) | WAL flush + B+tree rebuild across all 4 indexes |
 <!-- @end -->
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 | Operation | Cost | Notes |
 |---|---|---|
 | Insert / retract (any DB size) | O(1) | WAL append; independent of `.graph` size |
@@ -98,11 +98,11 @@ fast on runaway recursive rules; raise only if a legitimate query hits the ceili
 the rows a query returns. For one-off queries that need a different limit without reconfiguring the
 database, use `:max-derived-facts N` or `:max-results N` directly in the query vector — see the
 [Datalog Reference](datalog-reference#max-derived-facts-and-max-results--per-query-complexity-limits).
-<!-- @until v3.0.0 -->
+<!-- @until v3.0.0-alpha -->
 `max_derived_facts` limits the facts derived in one rule iteration; `max_results` limits the facts
 a rule query derives in total.
 <!-- @end -->
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 From v3.0.0 there is one limit (#553): `max_derived_facts` limits the facts a rule query derives in
 total, across iterations, and `max_results` is a deprecated alias of it: the lower of the two
 applies, and `max_results` has no limit of its own by default, so it can lower the limit but not
@@ -116,7 +116,7 @@ live facts every rule query fails with `INT-020` until the limit is raised (#528
 The limit counts only the facts the rules derive, not the database's own facts.
 <!-- @end -->
 
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 **`query_memory_limit`** — The most bytes one query may hold, default `usize::MAX` (no limit). A
 query that would hold more fails with `QRY-012` and frees what it held; the database and other
 queries carry on, and a cursor keeps the rows it already returned. What counts is the state
@@ -135,7 +135,7 @@ let db = OpenOptions::new()
 ```
 <!-- @end -->
 
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 **`allow_overrides`** — Which query keywords may override the database's settings (#869). Default
 `Overridable::DEFAULTS`: `MaxDerivedFacts` (`:max-derived-facts`), `MaxResults`
 (`:max-results`) and `MaxIterations` (`:max-iterations`, #861), so existing queries keep working. `QueryMemoryLimit` (`:query-memory-limit`,
@@ -230,7 +230,7 @@ clean close), so a window of writes is lost on OS crash or power loss. Combine w
 `Normal`, `wal_checkpoint_threshold` high or `usize::MAX`, write the whole batch, then call
 `db.checkpoint()` once at the end.
 
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 **Per-transaction options (`TxOptions`).** One `WriteTransaction` can choose its own sync mode
 and chunk size with `begin_write_with`, without reopening the database; `begin_write()` uses the
 database's options. A `None` field means the database value, and the options apply to that
@@ -382,7 +382,7 @@ Bound the depth by writing one rule per hop instead.
 
 Full results with per-group commentary: [BENCHMARKS.md](https://github.com/project-minigraf/minigraf/blob/main/docs/BENCHMARKS.md).
 
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 The [manual v7-to-v8 migration sweep](https://github.com/project-minigraf/minigraf/blob/3b30398f408dd6d1c00e007126dc8e913fc61dbd/docs/benchmarks/838-migration/README.md)
 records frozen fixtures, raw timings and correctness checks for native migration
 through 200,000 facts and Chromium, Firefox and WebKit through 20,000 facts.
@@ -392,7 +392,7 @@ The 200,000-fact browser rung, cold startup and sustained pin/memory scaling rem
 excluded. These manual measurements do not expand nightly benchmark coverage.
 <!-- @end -->
 
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 Nightly benchmark coverage on v3 includes 14 JVM and 3 WASI binding IDs, each on its
 own [Bencher](https://bencher.dev/perf/minigraf) history. The iOS simulator and the
 Android emulator were compared with matched physical Device Farm runs and neither
@@ -401,7 +401,7 @@ mobile nightly lane. See the
 [binding benchmark contract](https://github.com/project-minigraf/minigraf/blob/v3/docs/BINDING_BENCHMARKS.md).
 <!-- @end -->
 
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 The [manual shape sweep](https://github.com/project-minigraf/minigraf/blob/44e2d91c11568cc0d13189ad62cd6f4f2777ebd9/docs/benchmarks/841-shape-sweeps/README.md)
 separates sorting, partition layouts, set cardinalities, reference distributions,
 and sustained snapshot/log-reader retention. Read its pinned revision, storage

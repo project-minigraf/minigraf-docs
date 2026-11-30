@@ -42,10 +42,10 @@ a one-line problem statement, the Datalog (or Rust API where needed), and brief 
 
 - **[Datalog Reference](datalog-reference)** — Complete syntax reference: facts, queries, recursive rules, bi-temporal operators, value types, and the EDN command syntax
 - **[Time travel visualizer](https://project-minigraf.github.io/minigraf-visualizer/)** — Browser app that draws a database's history over transaction time and valid time. Cookbook recipes and tutorial sections link to it with their data already loaded.
-<!-- @until v3.0.0 -->
+<!-- @until v3.0.0-alpha -->
 - **[Architecture](architecture)** — Module structure, EAV data model, file format (v7), WAL layout, storage internals, and cross-platform workspace crates
 <!-- @end -->
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 - **[Architecture](architecture)** — Module structure, EAV data model, file format (v8), WAL layout, storage internals, and cross-platform workspace crates
 <!-- @end -->
 - **[Use Cases](use-cases)** — Detailed guides for the three primary deployment targets: AI agents, mobile apps, and WASM/browser

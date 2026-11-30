@@ -15,7 +15,7 @@ Versioned documentation for Minigraf, indexed by Minigraf itself.
 
 Each release maps to a point on Minigraf's valid-time axis. Release dates cannot be used:
 v2.x patches ship after v3.0.0 work starts, so a later v2.0.5 would fall inside v3's range.
-The mapping follows semver order instead:
+Stable versions retain their existing mapping:
 
 ```
 vMAJOR.MINOR.PATCH  →  (2000 + MAJOR)-01-01T00:00:00Z + MINOR days + PATCH seconds
@@ -23,13 +23,53 @@ v2.0.4              →  2002-01-01T00:00:04Z
 v3.0.0              →  2003-01-01T00:00:00Z
 ```
 
+Prereleases use the free milliseconds in the second before their stable version:
+
+```
+millis(vX.Y.Z-<stage><N>) = millis(vX.Y.Z) - 1000 + base(stage) + N
+base(alpha) = 100; base(beta) = 400; base(rc) = 700
+v3.0.0-alpha → 2002-12-31T23:59:59.100Z
+v3.0.0-beta  → 2002-12-31T23:59:59.400Z
+v3.0.0-rc1   → 2002-12-31T23:59:59.701Z
+```
+
+Accepted suffixes are `-alpha`, `-alpha2` … `-alpha99`, `-beta`, `-beta2` … `-beta99`,
+and `-rc1` … `-rc9`. Bare alpha/beta use N = 0; 1 is rejected because the first release
+uses the bare name. Leading zeroes, dotted suffixes, build metadata, and all other suffixes
+are rejected. rc is limited to 9 because SemVer compares `rc10` before `rc2` as text.
+Alpha/beta numbers use numeric order through 99 as specified by the version-time convention;
+this deliberately differs from SemVer's lexical ordering for those multi-digit suffixes
+(e.g. this site orders `alpha2 < alpha10`).
+
+Each prerelease follows the previous stable version and precedes its own stable release.
+This also holds at minor boundaries: `vX.Y.86399 < vX.(Y+1).0-alpha`. The parser bounds major
+to 0–7000, minor to 0–300, and patch to 0–86399 so releases do not overlap on the time axis.
+The builder and browser use the same mapping and preserve fractional milliseconds in queries.
+
 A version range `[since, until)` becomes a valid-time window `[:valid-from since, :valid-to until)`.
-A page at version V is whatever is valid at `:valid-at time(V)`. Semver order is total, and a
+A page at version V is whatever is valid at `:valid-at time(V)`. Version order is total, and a
 later major includes everything from earlier ones unless a range ends, so one window per
 fragment covers every case so far. A fragment valid in two disjoint ranges gets one entity per
 range (both point at the same blob).
 
-The versions themselves live in `versions.toml` (tag, line, release date, released or not).
+The versions themselves live in `site.toml` (tag, release date, released or not, optional git ref).
+`/latest/` selects the newest released non-prerelease version. Published prereleases get
+separate pages and a "prerelease" label in the picker and banner.
+
+### v3 alpha rollout
+
+Keep the unreleased `v3.0.0` entry on `origin/v3` until the core branch move (#937).
+After that move, change only its `git_ref` to `origin/main` so it remains a development preview.
+Once the `v3.0.0-alpha` tag exists and is fetched, add a separate `[[version]]` entry with
+that tag and its actual release date. Leave `released` at its default (`true`) and omit
+`git_ref`, which defaults to the immutable tag. A missing snapshot tag fails the build, so
+the alpha entry must stay out of `site.toml` until then. The newest stable v2 release continues
+to supply `/latest/` until a stable v3 release is listed.
+
+Before enabling the alpha entry, audit the v3 content against the tag and change applicable
+`@since v3.0.0` / `@until v3.0.0` boundaries to `v3.0.0-alpha`. Check page front matter,
+range endpoints, and snapshot `since` fields as well. This content migration is separate
+from generator support.
 
 ## Content sources
 
@@ -57,6 +97,13 @@ Parts that differ between versions are wrapped in annotations, each on its own l
 
 Annotations nest (windows intersect). They are ignored inside code fences. They should wrap
 whole Markdown blocks: a list split by an annotation renders as two lists.
+
+Use the first prerelease that ships a change as its boundary, for example
+`<!-- @since v3.0.0-alpha -->`. Boundaries are strict: `@since v3.0.0` excludes all of
+3.0.0's prereleases and is appropriate only for work first shipped in the final release.
+`@until v3.0.0-alpha` stops before alpha; `@range v3.0.0-alpha..v3.0.0` covers the
+prereleases but excludes the final release. The same syntax applies to front matter and
+snapshot `since` fields.
 
 Links between pages use the target's slug: `[negation](datalog-reference#negation)`. The builder
 rewrites them to `../datalog-reference/#negation` (so they stay in the current version) and fails
@@ -109,7 +156,7 @@ Each build writes the graph from scratch. Keeping transaction-time history acros
 ```
 index.html                 → redirects to latest/
 <tag>/<slug>/index.html    one page per version (v2.0.0 … v2.0.5, v3.0.0)
-latest/<slug>/index.html   copy of the newest released version, canonical link to it
+latest/<slug>/index.html   copy of the newest released stable version
 diff/index.html            "what changed" view (client-side)
 console/index.html         Datalog console (client-side)
 blobs/<hash>.html          fragment HTML

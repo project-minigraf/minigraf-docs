@@ -314,7 +314,7 @@ let db = OpenOptions::new().path(format!("sessions/{session_id}.graph")).open()?
 - `OpenOptions::new().path(path).open()` creates the file if it doesn't exist, opens it otherwise
 - `MiniGrafDb` is `Arc<Mutex<…>>` internally — the handle is `Send + Sync` but concurrent calls are serialized
 
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 ## Bounded incoming-reference discovery
 
 Before a cascading delete, use `incoming_refs` inside the write transaction to

@@ -37,7 +37,7 @@ A bind slot is any `$identifier` token in the query string. It marks a position 
 
 The permitted `BindValue` variant depends on where the slot appears:
 
-<!-- @until v3.0.0 -->
+<!-- @until v3.0.0-alpha -->
 | Position | Permitted `BindValue` variants |
 |---|---|
 | Entity in pattern `[$entity :attr ?v]` | `BindValue::Entity(Uuid)` |
@@ -45,7 +45,7 @@ The permitted `BindValue` variant depends on where the slot appears:
 | `:as-of $tx` | `BindValue::TxCount(u64)`, `BindValue::Timestamp(i64)` |
 | `:valid-at $date` | `BindValue::Timestamp(i64)`, `BindValue::AnyValidTime` |
 <!-- @end -->
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 | Position | Permitted `BindValue` variants |
 |---|---|
 | Entity in pattern `[$entity :attr ?v]` | `BindValue::Entity(Uuid)`, `BindValue::Val(Value::Ref(Uuid))` |
@@ -168,7 +168,7 @@ The attribute position in a triple pattern is **not** a valid bind slot:
         :where [?entity $attr ?value]])
 ;                        ↑ rejected by prepare()
 ```
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 `prepare()` rejects it with `API-023`. A missing bind value at execute time is `API-022`, and a bind value of the wrong kind for its slot is `API-024`.
 <!-- @end -->
 
@@ -203,7 +203,7 @@ let result = q.execute(&[])?;
 
 ---
 
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 ## In the browser
 
 `BrowserDb.prepare()` gives the browser the same prepared queries. Bindings are a plain object of slot name (without the `$`) to value:

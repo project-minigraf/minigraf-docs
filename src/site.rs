@@ -10,7 +10,7 @@ pub struct PageCtx<'a> {
     pub releases: &'a [Release],
     /// The version this page shows.
     pub release: &'a Release,
-    /// Newest released version.
+    /// Newest released stable version.
     pub latest: &'a Release,
     /// Relative path from this page to the site root, e.g. `../../`.
     pub root: &'a str,
@@ -70,6 +70,8 @@ fn line_label(r: &Release) -> String {
 fn version_label(r: &Release, latest: &Release) -> String {
     if !r.released {
         format!("{} (unreleased)", r.tag)
+    } else if r.version.prerelease.is_some() {
+        format!("{} (prerelease)", r.tag)
     } else if r.tag == latest.tag {
         format!("{} (latest)", r.tag)
     } else {
@@ -231,6 +233,14 @@ fn banner(ctx: &PageCtx, slug: Option<&str>) -> String {
         format!(
             "<div class=\"banner banner-dev\" id=\"banner\">You are reading the docs for <strong>{}</strong>, \
              which is not released yet. The latest release is <a href=\"{}\">{}</a>.</div>",
+            escape(&ctx.release.tag),
+            latest_href(slug),
+            escape(&ctx.latest.tag)
+        )
+    } else if ctx.release.version.prerelease.is_some() {
+        format!(
+            "<div class=\"banner banner-dev\" id=\"banner\">You are reading the docs for <strong>{}</strong>, \
+             which is a prerelease. The latest stable release is <a href=\"{}\">{}</a>.</div>",
             escape(&ctx.release.tag),
             latest_href(slug),
             escape(&ctx.latest.tag)
@@ -558,7 +568,8 @@ query it here. Changes you make are lost when you leave the page.</p>
 </tbody>
 </table>
 <p>A version is a point on the valid-time axis: <code>vMAJOR.MINOR.PATCH</code> is
-<code>(2000+MAJOR)-01-01</code> plus MINOR days plus PATCH seconds. The version picker below fills in
+<code>(2000+MAJOR)-01-01</code> plus MINOR days plus PATCH seconds. Prereleases occupy milliseconds
+in the preceding second. The version picker below fills in
 <code>:valid-at</code> for you.</p>
 </details>
 <form id="console-form" class="console-form">

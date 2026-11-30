@@ -151,6 +151,10 @@ function renderBanner(tag, info) {
     banner.className = "banner banner-dev";
     banner.innerHTML = `You are reading the docs for <strong>${escapeHtml(tag)}</strong>, which is not released yet. The latest release is ${latestLink}.`;
     banner.hidden = false;
+  } else if (tag.includes("-")) {
+    banner.className = "banner banner-dev";
+    banner.innerHTML = `You are reading the docs for <strong>${escapeHtml(tag)}</strong>, which is a prerelease. The latest stable release is ${latestLink}.`;
+    banner.hidden = false;
   } else if (tag !== latest) {
     banner.className = "banner banner-old";
     banner.innerHTML = `You are reading the docs for <strong>${escapeHtml(tag)}</strong>. The latest release is ${latestLink}.`;
@@ -289,7 +293,7 @@ document.getElementById("version-picker")?.addEventListener("click", async (e) =
 });
 
 addEventListener("popstate", async () => {
-  const m = new RegExp(`/(v\\d+\\.\\d+\\.\\d+)/${slug}/?$`).exec(location.pathname);
+  const m = new RegExp(`/(v\\d+\\.\\d+\\.\\d+(?:-[a-z0-9]+)?)/${slug}/?$`).exec(location.pathname);
   const db = readyDb();
   if (!m || !db) {
     location.reload();
