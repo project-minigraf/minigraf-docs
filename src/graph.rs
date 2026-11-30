@@ -1,18 +1,19 @@
 //! `docs.graph`: the version index, written and read with Datalog.
 
 use crate::config::Release;
-use crate::version::{Version, Window};
+use crate::version::{Prerelease, Version, Window};
 use anyhow::{Context, Result, bail};
 use minigraf::{Minigraf, QueryResult, Value};
 use std::collections::BTreeSet;
 use std::path::Path;
 
-/// Valid-time floor for windows with no start: v0.0.0. Without an explicit `:valid-from`,
+/// Valid-time floor for windows with no start: v0.0.0-alpha. Without an explicit `:valid-from`,
 /// Minigraf would start the window at the transaction time, after every version.
 const FLOOR: Version = Version {
     major: 0,
     minor: 0,
     patch: 0,
+    prerelease: Some(Prerelease::Alpha(0)),
 };
 
 #[derive(Debug, Clone)]
@@ -353,6 +354,7 @@ mod tests {
                 .map(|f| f.blob)
                 .collect()
         };
+        assert_eq!(blobs("v0.0.0-alpha"), vec!["common", "v7"]);
         assert_eq!(blobs("v2.0.0"), vec!["common", "v7"]);
         assert_eq!(blobs("v2.0.3"), vec!["common", "v7", "fix"]);
         assert_eq!(blobs("v2.0.9"), vec!["common", "v7", "fix"]);

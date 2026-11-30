@@ -6,7 +6,7 @@ order: 50
 ---
 ## Feature matrix
 
-<!-- @until v3.0.0 -->
+<!-- @until v3.0.0-alpha -->
 | Feature | Minigraf | XTDB | Cozo | Neo4j | SQLite |
 |---|---|---|---|---|---|
 | **Query Language** | Datalog | Datalog | Datalog | Cypher | SQL |
@@ -24,7 +24,7 @@ order: 50
 
 Minigraf's bindings are split into [support tiers](https://github.com/project-minigraf/minigraf/blob/main/PHILOSOPHY.md#support-tiers). Before adopting v2.x, read the [known issues in the current release](https://github.com/project-minigraf/minigraf/issues/421).
 <!-- @end -->
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 | Feature | Minigraf | XTDB | Cozo | Neo4j | SQLite |
 |---|---|---|---|---|---|
 | **Query Language** | Datalog | Datalog | Datalog | Cypher | SQL |
@@ -53,7 +53,7 @@ The WASI REPL is auto-commit only and has no lookup; use Rust compiled for WASI
 or a transaction-capable binding.
 <!-- @end -->
 
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 Minigraf window aggregates also support bounded `:rows N preceding` frames, including registered aggregate functions. Built-in framed aggregates use linear evaluation after sorting; registered aggregates replay each bounded frame unless it covers the whole prefix.
 <!-- @end -->
 
@@ -94,7 +94,7 @@ Datomic is the other major inspiration alongside XTDB. Minigraf borrows the EAV 
 Minigraf returns repeated projected rows by default; Datomic's `:find` has set
 semantics. See [repeated result rows](datalog-reference#repeated-result-rows).
 
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 Minigraf's optional [`:distinct`](datalog-reference#distinct-result-rows) removes
 repeated final tuples while preserving the bag default.
 <!-- @end -->

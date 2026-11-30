@@ -212,12 +212,12 @@ Window UDFs follow the same `:over` syntax as built-in window functions — see 
 
 UDF names in `:find` aggregates, `:over` window clauses, and `[(name? ?var)]` filter expressions are **not validated at parse time**. The parser records the name as an opaque identifier and defers the lookup to execution. If the name is not registered when the query runs, the executor returns an error:
 
-<!-- @until v3.0.0 -->
+<!-- @until v3.0.0-alpha -->
 ```
 Error: [INT-029] unknown aggregate function: 'delivery-score'
 ```
 <!-- @end -->
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 ```
 Error: [QRY-010] unknown aggregate function: 'delivery-score'
 ```

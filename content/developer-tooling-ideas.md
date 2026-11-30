@@ -19,7 +19,7 @@ The gap between the two is where these tools find their value. A vulnerability i
 
 Each example below runs in a fresh REPL session, in order. Transaction numbers in `:as-of` count from 1 in that session.
 
-<!-- @until v3.0.0 -->
+<!-- @until v3.0.0-alpha -->
 > **v2.x:** two values of one entity and attribute written in one `transact` read back as one value ([#371](https://github.com/project-minigraf/minigraf/issues/371)). The examples on this page never do that, so they run on every version. Keep it in mind when you extend them.
 <!-- @end -->
 
@@ -799,10 +799,10 @@ Give each actor its own Minigraf file. The actor is the only writer, so it match
 
 **A central log as the source of truth.** For actors spread across machines, keep a durable log (for example Kafka, partitioned by actor id) as the source of truth. Each actor's file is then a local view that can be rebuilt from the log at any time. Minigraf needs no replication or merge for this. If the log holds raw facts, a rebuild copies facts and runs no actor code. A change to the actor's code cannot break a rebuild, which is a common pain with event-sourced actors.
 
-<!-- @since v3.0.0 -->
+<!-- @since v3.0.0-alpha -->
 The actor commits as usual, then reads its new records with the [fact log](database-tools#the-fact-log) and appends them to the central log. A transaction counts as done only once its records are in the log. To rebuild, [`LogWriter`](database-tools#building-a-database-from-records) builds a new file from those records and keeps each one's `tx_count`, `tx_id` and valid-time window, so the rebuilt file has the same history as the one it replaces.
 <!-- @end -->
-<!-- @until v3.0.0 -->
+<!-- @until v3.0.0-alpha -->
 On v2.x every commit takes its transaction time from the clock, so a rebuilt file has the right facts but new transaction times. Record the log offset or the event time as a fact if you need the original order.
 <!-- @end -->
 

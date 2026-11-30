@@ -103,7 +103,7 @@ impl Config {
         Ok(cfg)
     }
 
-    /// Versions in semver order.
+    /// Versions in version-time order.
     pub fn releases(&self) -> Result<Vec<Release>> {
         let mut out = Vec::new();
         for v in &self.versions {

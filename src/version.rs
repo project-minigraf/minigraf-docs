@@ -2,16 +2,94 @@
 //!
 //! A release `vMAJOR.MINOR.PATCH` maps to a point on Minigraf's valid-time axis:
 //! `(2000 + MAJOR)-01-01T00:00:00Z` plus MINOR days plus PATCH seconds. The mapping follows
-//! semver order, so a v2.x patch released after v3.0.0 still sorts before it.
+//! release order, so a v2.x patch released after v3.0.0 still sorts before it.
+//! Prereleases occupy milliseconds in the preceding second; see DESIGN.md.
 
 use anyhow::{Context, Result, bail};
+use std::cmp::Ordering;
 use std::fmt;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Version {
     pub major: u32,
     pub minor: u32,
     pub patch: u32,
+    pub prerelease: Option<Prerelease>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Prerelease {
+    Alpha(u8),
+    Beta(u8),
+    Rc(u8),
+}
+
+impl Prerelease {
+    fn parse(s: &str) -> Result<Self> {
+        let (number, min, max, stage): (&str, u8, u8, fn(u8) -> Self) =
+            if let Some(n) = s.strip_prefix("alpha") {
+                (n, 2, 99, Self::Alpha)
+            } else if let Some(n) = s.strip_prefix("beta") {
+                (n, 2, 99, Self::Beta)
+            } else if let Some(n) = s.strip_prefix("rc") {
+                (n, 1, 9, Self::Rc)
+            } else {
+                bail!("unsupported prerelease `{s}`");
+            };
+        if number.is_empty() && min == 2 {
+            return Ok(stage(0));
+        }
+        if !number.starts_with('0')
+            && number.bytes().all(|b| b.is_ascii_digit())
+            && let Ok(n) = number.parse::<u8>()
+            && (min..=max).contains(&n)
+        {
+            return Ok(stage(n));
+        }
+        bail!("unsupported prerelease `{s}`");
+    }
+
+    fn offset(self) -> i64 {
+        match self {
+            Self::Alpha(n) => 100 + i64::from(n),
+            Self::Beta(n) => 400 + i64::from(n),
+            Self::Rc(n) => 700 + i64::from(n),
+        }
+    }
+}
+
+impl fmt::Display for Prerelease {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let (stage, n) = match self {
+            Self::Alpha(n) => ("alpha", n),
+            Self::Beta(n) => ("beta", n),
+            Self::Rc(n) => ("rc", n),
+        };
+        write!(f, "{stage}")?;
+        if *n != 0 {
+            write!(f, "{n}")?;
+        }
+        Ok(())
+    }
+}
+
+impl Ord for Version {
+    fn cmp(&self, other: &Self) -> Ordering {
+        (self.major, self.minor, self.patch)
+            .cmp(&(other.major, other.minor, other.patch))
+            .then_with(|| match (self.prerelease, other.prerelease) {
+                (Some(a), Some(b)) => a.cmp(&b),
+                (Some(_), None) => Ordering::Less,
+                (None, Some(_)) => Ordering::Greater,
+                (None, None) => Ordering::Equal,
+            })
+    }
+}
+
+impl PartialOrd for Version {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
 }
 
 impl Version {
@@ -19,6 +97,10 @@ impl Version {
         let body = s
             .strip_prefix('v')
             .with_context(|| format!("version `{s}` must start with `v`"))?;
+        let (body, prerelease) = match body.split_once('-') {
+            Some((base, suffix)) => (base, Some(Prerelease::parse(suffix)?)),
+            None => (body, None),
+        };
         let parts: Vec<&str> = body.split('.').collect();
         if parts.len() != 3 {
             bail!("version `{s}` must be vMAJOR.MINOR.PATCH");
@@ -31,6 +113,7 @@ impl Version {
             major: num(parts[0])?,
             minor: num(parts[1])?,
             patch: num(parts[2])?,
+            prerelease,
         };
         if v.minor > 300 || v.patch > 86_399 || v.major > 7_000 {
             bail!("version `{s}` is outside the version-time range");
@@ -42,6 +125,7 @@ impl Version {
     pub fn millis(self) -> i64 {
         let days = days_from_civil(2000 + self.major as i64, 1, 1) + self.minor as i64;
         (days * 86_400 + self.patch as i64) * 1000
+            + self.prerelease.map_or(0, |p| p.offset() - 1000)
     }
 
     /// Version time as an ISO 8601 UTC string, as Minigraf's `:valid-at` takes it.
@@ -57,7 +141,11 @@ impl Version {
 
 impl fmt::Display for Version {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "v{}.{}.{}", self.major, self.minor, self.patch)
+        write!(f, "v{}.{}.{}", self.major, self.minor, self.patch)?;
+        if let Some(pre) = self.prerelease {
+            write!(f, "-{pre}")?;
+        }
+        Ok(())
     }
 }
 
@@ -124,8 +212,12 @@ pub fn iso_from_millis(ms: i64) -> String {
     let secs = ms.div_euclid(1000);
     let (y, m, d) = civil_from_days(secs.div_euclid(86_400));
     let s = secs.rem_euclid(86_400);
+    let fraction = match ms.rem_euclid(1000) {
+        0 => String::new(),
+        n => format!(".{n:03}"),
+    };
     format!(
-        "{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}Z",
+        "{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}{fraction}Z",
         s / 3600,
         (s / 60) % 60,
         s % 60
@@ -157,6 +249,92 @@ mod tests {
         let a = Version::parse("v2.0.9").unwrap();
         let b = Version::parse("v3.0.0").unwrap();
         assert!(a.millis() < b.millis());
+
+        for major in [0, 1, 2, 3, 4, 100, 400, 6999] {
+            for minor in [0, 1, 299] {
+                let mut tags = Vec::new();
+                for patch in [0, 1, 86_399] {
+                    let base = format!("v{major}.{minor}.{patch}");
+                    tags.push(format!("{base}-alpha"));
+                    for n in 2..=99 {
+                        tags.push(format!("{base}-alpha{n}"));
+                    }
+                    tags.push(format!("{base}-beta"));
+                    for n in 2..=99 {
+                        tags.push(format!("{base}-beta{n}"));
+                    }
+                    for n in 1..=9 {
+                        tags.push(format!("{base}-rc{n}"));
+                    }
+                    tags.push(base);
+                }
+                tags.push(format!("v{major}.{}.0-alpha", minor + 1));
+                tags.push(format!("v{}.0.0-alpha", major + 1));
+                let versions: Vec<_> = tags.iter().map(|s| Version::parse(s).unwrap()).collect();
+                for pair in versions.windows(2) {
+                    assert!(pair[0] < pair[1], "{} < {}", pair[0], pair[1]);
+                    assert!(pair[0].millis() < pair[1].millis());
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn prerelease_times_and_display() {
+        for (suffix, millis) in [
+            ("alpha", 100),
+            ("alpha2", 102),
+            ("alpha99", 199),
+            ("beta", 400),
+            ("beta2", 402),
+            ("beta99", 499),
+            ("rc1", 701),
+            ("rc9", 709),
+        ] {
+            let tag = format!("v3.0.0-{suffix}");
+            let version = Version::parse(&tag).unwrap();
+            assert_eq!(version.to_string(), tag);
+            assert_eq!(version.time(), format!("2002-12-31T23:59:59.{millis:03}Z"));
+            assert_eq!(version.millis(), 1_041_379_199_000 + millis);
+            assert_eq!(version.line(), "3.0");
+        }
+        assert_eq!(iso_from_millis(-900), "1969-12-31T23:59:59.100Z");
+    }
+
+    #[test]
+    fn rejects_unsupported_prereleases() {
+        for suffix in [
+            "",
+            "alpha0",
+            "alpha1",
+            "alpha02",
+            "alpha100",
+            "alpha.1",
+            "alpha+2",
+            "beta0",
+            "beta1",
+            "beta02",
+            "beta100",
+            "beta.2",
+            "rc",
+            "rc0",
+            "rc01",
+            "rc10",
+            "rc99",
+            "rc100",
+            "rc.1",
+            "dev",
+            "ALPHA",
+            "alpha-beta",
+            "alpha+build",
+            "alpha2 ",
+            "α",
+            "alpha２",
+        ] {
+            let tag = format!("v3.0.0-{suffix}");
+            assert!(Version::parse(&tag).is_err(), "accepted {tag}");
+        }
+        assert!(Version::parse("v3.0.0+build").is_err());
     }
 
     #[test]

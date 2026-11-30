@@ -228,8 +228,8 @@ fn build(args: &Args) -> Result<()> {
     let latest = releases
         .iter()
         .rev()
-        .find(|r| r.released)
-        .context("no released version in site.toml")?;
+        .find(|r| r.released && r.version.prerelease.is_none())
+        .context("no released stable version in site.toml")?;
     let sources = load_sources(&cfg, &releases, args)?;
 
     if args.out.exists() {
@@ -418,5 +418,101 @@ fn check_links<'a>(
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn released_prereleases_keep_latest_stable_and_annotations_strict() -> Result<()> {
+        let root =
+            std::env::temp_dir().join(format!("minigraf-docs-prerelease-{}", std::process::id()));
+        fs::create_dir_all(root.join("content"))?;
+        fs::create_dir_all(root.join("assets"))?;
+        let config = r#"
+[site]
+title = "Test"
+url = "https://example.test/"
+repo_url = "https://example.test/core"
+sections = ["Start"]
+home = "home"
+[[version]]
+tag = "v3.0.0"
+released = false
+git_ref = "origin/v3"
+[[version]]
+tag = "v2.0.13"
+date = "2026-12-02"
+[[version]]
+tag = "v3.0.0-alpha"
+date = "2026-12-01"
+[[version]]
+tag = "v2.0.12"
+date = "2026-11-18"
+[[version]]
+tag = "v3.0.0-beta"
+date = "2026-12-03"
+"#;
+        write(&root.join("site.toml"), config)?;
+        write(
+            &root.join("content/home.md"),
+            concat!(
+                "---\ntitle: Home\nsection: Start\norder: 1\n---\nShared text.\n",
+                "<!-- @until v3.0.0-alpha -->\nBefore alpha.\n<!-- @end -->\n",
+                "<!-- @since v3.0.0-alpha -->\nFrom alpha.\n<!-- @end -->\n",
+                "<!-- @range v3.0.0-alpha..v3.0.0-beta -->\nAlpha only.\n<!-- @end -->\n",
+                "<!-- @since v3.0.0 -->\nFinal only.\n<!-- @end -->\n",
+            ),
+        )?;
+        let args = Args {
+            out: root.join("dist"),
+            source_repo: root.join("absent-core"),
+            root: root.clone(),
+        };
+        build(&args)?;
+        let cfg = Config::load(&root.join("site.toml"))?;
+        let releases = cfg.releases()?;
+        assert_eq!(
+            releases.iter().map(|r| r.tag.as_str()).collect::<Vec<_>>(),
+            [
+                "v2.0.12",
+                "v2.0.13",
+                "v3.0.0-alpha",
+                "v3.0.0-beta",
+                "v3.0.0"
+            ]
+        );
+        assert_eq!(releases[2].git_ref, "v3.0.0-alpha");
+        assert!(releases[2].released);
+        assert_eq!(releases[4].git_ref, "origin/v3");
+        let page = |tag: &str| fs::read_to_string(args.out.join(tag).join("home/index.html"));
+        let latest = page("latest")?;
+        assert!(latest.contains("<body data-kind=\"doc\" data-version=\"v2.0.13\""));
+        assert!(latest.contains("Before alpha."));
+        assert!(!latest.contains("From alpha."));
+        let alpha = page("v3.0.0-alpha")?;
+        assert!(alpha.contains("From alpha."));
+        assert!(alpha.contains("Alpha only."));
+        assert!(!alpha.contains("Before alpha."));
+        assert!(!alpha.contains("Final only."));
+        assert!(alpha.contains("Added in v3.0.0-alpha"));
+        assert!(alpha.contains("v3.0.0-alpha (prerelease)</a>"));
+        assert!(alpha.contains("which is a prerelease. The latest stable release is"));
+        let beta = page("v3.0.0-beta")?;
+        assert!(beta.contains("From alpha."));
+        assert!(!beta.contains("Alpha only."));
+        let preview = page("v3.0.0")?;
+        assert!(preview.contains("Final only."));
+        assert!(preview.contains("which is not released yet."));
+        write(
+            &root.join("site.toml"),
+            config.replace("released = false", "released = true"),
+        )?;
+        build(&args)?;
+        assert!(page("latest")?.contains("<body data-kind=\"doc\" data-version=\"v3.0.0\""));
+        fs::remove_dir_all(root)?;
+        Ok(())
     }
 }
