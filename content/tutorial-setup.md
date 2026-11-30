@@ -26,6 +26,7 @@ You need a working Rust toolchain. If you do not have one:
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 ```
 
+<!-- @until v3.0.0-alpha -->
 Then either install the published crate:
 
 ```bash
@@ -39,6 +40,22 @@ git clone https://github.com/project-minigraf/minigraf
 cd minigraf
 cargo build
 ```
+<!-- @end -->
+<!-- @since v3.0.0-alpha -->
+The commands below use a source checkout for the tutorial dataset. Clone the alpha tag and build it:
+
+```bash
+git clone --branch v3.0.0-alpha https://github.com/project-minigraf/minigraf
+cd minigraf
+cargo build
+```
+
+To also install the published CLI on your path:
+
+```bash
+cargo install minigraf --version 3.0.0-alpha
+```
+<!-- @end -->
 
 ## Load the Corestore dataset
 

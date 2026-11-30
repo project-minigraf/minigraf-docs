@@ -209,7 +209,7 @@ dependencies {
 <!-- @since v3.0.0-alpha -->
 ```kotlin
 dependencies {
-    implementation("io.github.project-minigraf:minigraf-android:3.0.0")
+    implementation("io.github.project-minigraf:minigraf-android:3.0.0-alpha")
 }
 ```
 <!-- @end -->
@@ -336,14 +336,14 @@ targets: [
 Use 2.0.1 or later. Earlier semver tags in minigraf-swift point at a manifest with a placeholder checksum and do not resolve; see the [minigraf-swift README](https://github.com/project-minigraf/minigraf-swift).
 <!-- @end -->
 <!-- @since v3.0.0-alpha -->
-In Xcode: **File → Add Package Dependencies**, enter `https://github.com/project-minigraf/minigraf-swift` and select **Up to Next Major Version** from `3.0.0`.
+In Xcode: **File → Add Package Dependencies**, enter `https://github.com/project-minigraf/minigraf-swift` and select **Exact Version** `3.0.0-alpha`.
 
 Or add it directly to your `Package.swift`:
 
 ```swift
 // Package.swift
 dependencies: [
-    .package(url: "https://github.com/project-minigraf/minigraf-swift", from: "3.0.0"),
+    .package(url: "https://github.com/project-minigraf/minigraf-swift", exact: "3.0.0-alpha"),
 ],
 targets: [
     .target(
@@ -610,9 +610,16 @@ after meta rot. See [durability and recovery](durability#browser-storage-modes).
 
 #### Constraints
 
+<!-- @until v3.0.0-alpha -->
 - **Browser only**: `BrowserDb` requires a browser environment with IndexedDB. Not compatible with Node.js, Deno, or Bun.
 - **Single-threaded**: Runs on the main thread or in a Web Worker; no shared state between workers.
 - **Install**: `npm install @minigraf/browser`
+<!-- @end -->
+<!-- @since v3.0.0-alpha -->
+- **Browser only**: `BrowserDb` requires a browser environment with IndexedDB. Not compatible with Node.js, Deno, or Bun.
+- **Single-threaded**: Runs on the main thread or in a Web Worker; no shared state between workers.
+- **Install**: `npm install @minigraf/browser@next`
+<!-- @end -->
 
 <!-- @range v2.0.12..v3.0.0-alpha -->
 #### Durability when an IndexedDB write fails
@@ -698,9 +705,16 @@ The WASM binary produced by `cargo build --target wasm32-wasip1` follows the sta
 
 For Node.js consumers, the `@minigraf/wasi` npm package provides an ESM loader:
 
+<!-- @until v3.0.0-alpha -->
 ```sh
 npm install @minigraf/wasi
 ```
+<!-- @end -->
+<!-- @since v3.0.0-alpha -->
+```sh
+npm install @minigraf/wasi@next
+```
+<!-- @end -->
 
 ```js
 import { WASI } from "node:wasi";
@@ -741,9 +755,16 @@ Although IndexedDB mode stores data as page-granular records internally, the `.g
 
 Minigraf for Python ships as `minigraf` on PyPI with pre-built wheels for Linux x86_64/aarch64, macOS universal2, and Windows x86_64. No Rust toolchain required.
 
+<!-- @until v3.0.0-alpha -->
 ```sh
 pip install minigraf
 ```
+<!-- @end -->
+<!-- @since v3.0.0-alpha -->
+```sh
+pip install --pre minigraf==3.0.0a0
+```
+<!-- @end -->
 
 ```python
 from minigraf import MiniGrafDb
@@ -766,9 +787,16 @@ See the [minigraf-python README](https://github.com/project-minigraf/minigraf-py
 
 Minigraf for Node.js ships as `minigraf` on npm — a native addon (not WASM) with pre-built binaries. No build step required.
 
+<!-- @until v3.0.0-alpha -->
 ```sh
 npm install minigraf
 ```
+<!-- @end -->
+<!-- @since v3.0.0-alpha -->
+```sh
+npm install minigraf@next
+```
+<!-- @end -->
 
 ```typescript
 import { MiniGrafDb } from 'minigraf';
@@ -803,7 +831,7 @@ dependencies {
 ```kotlin
 // build.gradle.kts
 dependencies {
-    implementation("io.github.project-minigraf:minigraf-jvm:3.0.0")
+    implementation("io.github.project-minigraf:minigraf-jvm:3.0.0-alpha")
 }
 ```
 <!-- @end -->
@@ -846,7 +874,7 @@ curl -L https://github.com/project-minigraf/minigraf-c/releases/download/v2.0.4/
 <!-- @since v3.0.0-alpha -->
 ```sh
 # Linux x86_64
-curl -L https://github.com/project-minigraf/minigraf-c/releases/download/v3.0.0/minigraf-c-v3.0.0-linux-x86_64.tar.gz | tar xz
+curl -L https://github.com/project-minigraf/minigraf-c/releases/download/v3.0.0-alpha/minigraf-c-v3.0.0-alpha-linux-x86_64.tar.gz | tar xz
 ```
 <!-- @end -->
 
