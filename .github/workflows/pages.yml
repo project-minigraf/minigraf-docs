@@ -6,7 +6,7 @@ on:
   pull_request:
   workflow_dispatch:
   # Snapshot pages (changelog, error reference) are read from the minigraf repository at
-  # each version's ref, including the unreleased v3 branch, so rebuild daily.
+  # each version's ref, including the unreleased 3.x line on main, so rebuild daily.
   schedule:
     - cron: "17 4 * * *"
 

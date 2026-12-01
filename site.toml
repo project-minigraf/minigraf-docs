@@ -64,7 +64,7 @@ date = "2026-11-18"
 [[version]]
 tag = "v3.0.0"
 released = false
-git_ref = "origin/v3"
+git_ref = "origin/main"
 
 # Pages read from the Minigraf repository at each version's git ref.
 

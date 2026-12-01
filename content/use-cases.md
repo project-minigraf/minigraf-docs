@@ -592,7 +592,7 @@ whole-file page buffer or WAL is kept. The same name in IndexedDB and OPFS names
 two independent databases, with no automatic fallback or migration.
 
 Use a module worker and exchange requests/results with `postMessage`; the
-[package README](https://github.com/project-minigraf/minigraf-wasm/tree/v3#opfs-worker)
+[package README](https://github.com/project-minigraf/minigraf-wasm/tree/main#opfs-worker)
 contains a complete example. `close()` is synchronous in all modes and releases
 the OPFS lock immediately, even with old dependents still referenced. A second
 open from another tab or worker fails with STG-026. A main-thread/unsupported open
