@@ -58,8 +58,8 @@ separate pages and a "prerelease" label in the picker and banner.
 
 ### v3 alpha rollout
 
-Keep the unreleased `v3.0.0` entry on `origin/v3` until the core branch move (#937).
-After that move, change only its `git_ref` to `origin/main` so it remains a development preview.
+The unreleased `v3.0.0` entry followed `origin/v3` until the core branch move (#937). Since that
+move only its `git_ref` changed, to `origin/main`, so it remains a development preview.
 Once the `v3.0.0-alpha` tag exists and is fetched, add a separate `[[version]]` entry with
 that tag and its actual release date. Leave `released` at its default (`true`) and omit
 `git_ref`, which defaults to the immutable tag. A missing snapshot tag fails the build, so

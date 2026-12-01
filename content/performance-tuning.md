@@ -398,7 +398,7 @@ own [Bencher](https://bencher.dev/perf/minigraf) history. The iOS simulator and 
 Android emulator were compared with matched physical Device Farm runs and neither
 qualified for any case (closeness, repeatability or detection failed), so there is no
 mobile nightly lane. See the
-[binding benchmark contract](https://github.com/project-minigraf/minigraf/blob/v3/docs/BINDING_BENCHMARKS.md).
+[binding benchmark contract](https://github.com/project-minigraf/minigraf/blob/main/docs/BINDING_BENCHMARKS.md).
 <!-- @end -->
 
 <!-- @since v3.0.0-alpha -->

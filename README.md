@@ -59,7 +59,7 @@ minigraf repository at each version's git ref (`[[snapshot]]` in `site.toml`).
 ## Adding a release
 
 Add a `[[version]]` entry to `site.toml` with the tag and release date. For an unreleased
-version, set `released = false` and `git_ref` to its branch (e.g. `origin/v3`); when it ships,
+version, set `released = false` and `git_ref` to its branch (e.g. `origin/main`); when it ships,
 remove both and add the date. A published prerelease gets its own entry with the immutable
 tag and date, alongside the development preview. Add it only once the tag is available in
 the source clone: snapshot reads require it. `/latest/` follows the newest released stable
