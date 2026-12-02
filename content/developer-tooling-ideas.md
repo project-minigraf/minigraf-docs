@@ -10,12 +10,12 @@ For the main deployment targets (AI agents, mobile, browser), see [Use Cases](us
 
 ## What these ideas share
 
-Most of these tools record facts about code, commits or runs, and learn more about them later. The two time axes map to that directly:
+These tools record facts about code, commits or runs. Store two times for each fact:
 
 - **Valid time** is when something was true in the code or in the world: a commit, a release, the minute of an incident.
 - **Transaction time** is when the tool learned it.
 
-The gap between the two is where these tools find their value. A vulnerability is published months after a release ships. A bisect finds the bad commit weeks after it merged. A deploy log arrives after the alert it explains. A store that keeps only one time axis loses either the history of the code or the history of what you knew about it.
+A vulnerability can be disclosed months after a release ships. A bisect can identify a bad commit weeks after it merged. A deploy log can arrive after the alert it explains. Record both times so you can query the earlier state and what the tool knew about it then.
 
 Each example below runs in a fresh REPL session, in order. Transaction numbers in `:as-of` count from 1 in that session.
 
@@ -27,7 +27,7 @@ Each example below runs in a fresh REPL session, in order. Transaction numbers i
 
 A bi-temporal sidecar for git repositories. It sits beside git, keyed by commit hash, and adds what git lacks: history by code entity instead of by line, facts learned after a commit, a durable record of branch moves, and help with merge conflicts. Several other ideas on this page attach their facts to the same commit and entity index.
 
-**Why a sidecar, not a new version control system.** Git's strength is its network: hosts, CI, editors and habits. Technically strong alternatives such as Pijul and Fossil stayed niche. Jujutsu is gaining ground because it uses git as its storage. A sidecar needs no new workflow and works with any git host.
+**Why keep Git.** The sidecar would store these facts separately from version control. Teams can keep using their existing Git host, CI and editors.
 
 **Git's real blind spots.** Git is not simply "one time axis". Its history is a graph of snapshots, and each commit has an author date and a committer date. The gaps are elsewhere:
 
@@ -76,7 +76,7 @@ Use three sources, and record which tool produced each fact:
 
 A live language server is a poor fit for history: it works on one checkout, needs time to start for each commit, and needs the project to build, which old commits often no longer do.
 
-Re-indexing an old commit with a better tool adds facts with the same valid time and a later transaction time. Queries read the best answer, and the earlier answer stays queryable with `:as-of`. Upgrading an indexer becomes a correction, not a silent rewrite.
+When a new indexer reprocesses an old commit, it records new facts for the same valid time and a later transaction time. Use `:as-of` to recover what the old indexer reported.
 
 ### Example
 
@@ -149,12 +149,12 @@ A bisect finds, weeks later, that a commit introduced a bug. The fact is about t
 
 ## Supply chain history
 
-Store each release's full dependency tree, and add vulnerability and license findings as they are published. The two time axes map cleanly:
+Store each release's full dependency tree, and add vulnerability and license findings as they are published:
 
 - **Valid time** is when a release contained a package version.
 - **Transaction time** is when you learned something about that package.
 
-The advisory almost always arrives after the release. That gap is the point.
+For example, an advisory can arrive after the affected release has shipped.
 
 **Questions it answers**
 
@@ -162,7 +162,7 @@ The advisory almost always arrives after the release. That gap is the point.
 - When the release shipped, did we already know the version was vulnerable?
 - How long did each affected release stay in use after the advisory was known?
 
-**Why Minigraf fits.** Transitive dependencies are a recursive rule. "What we knew at ship time" is an `:as-of` query; "what was actually in the release" is a `:valid-at` query. Most tools keep only one of these. Inputs are easy to find: SBOM files (CycloneDX, SPDX), lockfiles and OSV advisories. Releases hang off the commits in the [git sidecar](#git-sidecar).
+**Queries.** Use a recursive rule to follow transitive dependencies. Query `:as-of` to see what you knew at ship time, and `:valid-at` to see what was in the release. A tracker could read dependencies from CycloneDX or SPDX SBOMs and lockfiles and read vulnerability findings from OSV advisories. It could link releases to commits in the [Git sidecar](#git-sidecar).
 
 **Schema sketch.** Releases and packages share one `:depends-on` attribute, so one rule follows the whole tree. Advisories carry `:advisory/affects`.
 
@@ -268,7 +268,7 @@ Store which tests cover which code, and every test result per commit. Large CI s
 
 ## AI code provenance
 
-Record which code an AI agent wrote, under which task and model, and every human edit after. Nothing is overwritten, so the full story of each function stays queryable.
+Record the code an AI agent wrote, the task and model it used, and each later human edit. Keep earlier versions queryable.
 
 **Questions it answers**
 
@@ -276,7 +276,7 @@ Record which code an AI agent wrote, under which task and model, and every human
 - Which bugs trace back to code written for a given task or by a given model?
 - Who last changed this function, and what did it look like before?
 
-**Why Minigraf fits.** Provenance is a history question, and a bi-temporal store never loses history. Links between code, tasks, commits and bug reports form a graph. Code units come from the [git sidecar](#git-sidecar); it pairs naturally with [decision telemetry](#decision-telemetry) and with agent memory.
+**Queries.** A query can list edits by joining edit records to a code unit. A tool could link units from the [Git sidecar](#git-sidecar) to tasks, commits and bug reports, and correlate exported records with [decision telemetry](#decision-telemetry) and agent records using the same IDs.
 
 **Schema sketch.** A code unit carries `:unit/name`, `:unit/author`, `:unit/model` and `:unit/task`. Each edit is an entity with `:edit/unit` and `:edit/author`. Bugs carry `:bug/traced-to`.
 
@@ -322,7 +322,7 @@ Track a long refactor, such as moving every call site off an old API. A scanner 
 - Did anyone add new uses of the old API after the migration started?
 - Which sites remain right now?
 
-**Why Minigraf fits.** Progress and regressions are history queries. Call sites link to files and owners, so grouping is a plain join. It is small and concrete, which makes it a good first project with Minigraf. Call sites can come from the [git sidecar](#git-sidecar) index.
+**Queries.** Use `:valid-at` to count remaining call sites at each commit and `:as-of` to see what the scanner knew at the time. Join call sites to files and owners when assigning work. The tracker could import call sites from the [Git sidecar](#git-sidecar) index.
 
 **Schema sketch.** A call site carries `:site/file`, `:site/owner` and `:site/api`. Its valid time is the time the call existed in the code: a migrated site gets a `:valid-to`.
 
@@ -447,16 +447,16 @@ For a newcomer, this is a good way to learn. Guess the structure, write it down,
 - Which links exist in the code but not in the map?
 - Which declared links have no code behind them?
 - Which components share a table or an event, with no import between them?
-- Which parts of a large area talk to another area?
+- Which components in one subsystem depend on components in another?
 - When did an undeclared link first appear?
-- Which parts of the map has no person checked yet?
+- Which parts of the map has nobody checked yet?
 
-**How this differs from [architecture rules](developer-tooling-ideas#architecture-rules-over-history).** Rules say what must not happen, such as a forbidden path between layers. The map says what the team thinks the structure is, with purposes and ownership, and the tool compares all of it with the code. The two fit together: rules can run over the same facts.
+**How this differs from [architecture rules](developer-tooling-ideas#architecture-rules-over-history).** Rules can forbid a path between layers. The map describes components, their purpose and their owners. Compare it with dependencies found in the code. Architecture rules can use those same facts.
 
 **Why Minigraf fits.**
 
 - The declared map and the extracted links are both facts in one store. The three lists are joins, and the two "not" lists use `not-join`.
-- Components nest. "Which top-level area holds this component?" is a recursive rule, and the same rule rolls deep links up to any level. A reader starts at the top and drills down.
+- Use a recursive rule to find a component's parents. That lets readers view dependencies at the subsystem level or inspect the individual components they connect.
 - Valid time is the commit where a link or a map entry became true, so you can see how the code and the map drifted apart.
 - Transaction time is when the tool or a person learned a fact. A runtime trace found this week can add a link that was true for months. A fix to the map keeps the old belief, so you can see what the team thought the structure was at any point.
 
@@ -595,9 +595,9 @@ On 2026-04-01 the same query returns 1: only billing talked to accounts. The sho
 
 **Precedents.** ArchUnit (Java), import-linter (Python) and dependency-cruiser (JavaScript) check architecture rules against one snapshot. Bazel visibility rules and Rust crate boundaries enforce some links at build time. C4 diagrams and Structurizr give a zoomable map, but nothing checks it against the code. Model Driven Architecture is a lesson in what to avoid: its models grew as large as the code and cost more to keep up than they saved.
 
-**Limits.** A static scan misses links made at run time, so the "expected but missing" list can hold false alarms. The map only helps while it stays small: a few dozen components, with one line of purpose each. Someone has to own it, and a failing build is what keeps that owner honest.
+**Limits.** Static analysis can miss runtime links, so a dependency on the "expected but missing" list might still exist. Keep the map to a few dozen components with one line of purpose each. Assign an owner and have CI flag differences between the map and the detected dependencies.
 
-**Later.** A checked map could grow into a spec that drives code generation. Each level would carry something a machine can check, such as ports, state machines, contracts and tests. An LLM would write the code at the bottom, and the checks would accept or reject it. That is a larger idea, and the map is useful without it.
+**Later.** A tool could generate implementation code from the map and check it against specified interfaces, state transitions, contracts and tests. The map does not depend on code generation.
 
 ## API and schema evolution
 
@@ -609,7 +609,7 @@ Store each version of an API or database schema as a graph of types and fields, 
 - Is this change breaking for any known client?
 - Which clients used a field when it was removed?
 
-**Why Minigraf fits.** Schemas are graphs: types refer to types, and nested references need recursion. Versions map to valid time, so any two versions can be compared without separate copies. Tools such as Buf already check compatibility for Protobuf, so the value here is the history and the client impact.
+**Queries.** Follow nested type references with a recursive rule. Record schema versions in valid time so you can compare them without separate database copies. Buf can already check Protobuf compatibility. This tool would also show when a change landed and which clients used the type at the version where it changed.
 
 **Schema sketch.** A field carries `:field/name` and `:field/of` (its type). A client carries `:client/name` and `:client/uses`. A removed field's window ends at the version that removed it.
 
@@ -656,7 +656,7 @@ Store deploys, config changes, feature flags and alerts as facts, for incident r
 
 These answers differ in most real incidents. Most tools keep only one of them.
 
-**Why Minigraf fits.** "Seen" and "true" are exactly the two time axes. Services, deploys and alerts link into a graph, so "what changed upstream of this service?" is a traversal. One file per incident is easy to attach to a postmortem.
+**Queries.** Use transaction time for when an incident record arrived and valid time for when the event happened. Follow service dependencies to find upstream deploys and alerts. Keep each incident in its own file so you can attach it to a postmortem.
 
 **Schema sketch.** A service carries `:service/name` and `:service/depends-on`. Deploys carry `:deploy/service` and `:deploy/version`; alerts carry `:alert/service` and `:alert/name`. Raw logs and metrics stay in their own stores; only events go in.
 
@@ -710,17 +710,17 @@ The on-call engineer suspected the auth deploy, because the api deploy was not v
 
 ## Decision telemetry
 
-Record which way code went at each `if`, ternary and `switch`, and the values that drove each choice. Store each run in its own Minigraf file. Then compare two runs and find the first decision where they parted ways, and the input changes that came before it.
+Record the outcome of each `if`, ternary and `switch`, along with the values it read. Store each run in its own Minigraf file. Compare two runs to find the first branch with a different outcome and the preceding input differences.
 
-This is aimed at code nobody on the team knows well, such as large amounts of AI-generated code. An engineer on call should be able to find the decision that went wrong without reading the code. A Java proof of concept, built as a compiler plugin, is in [decision_telemetry](https://github.com/project-minigraf/decision_telemetry). Its [run schema](https://github.com/project-minigraf/decision_telemetry/blob/main/docs/SCHEMA.md) is language-neutral, so other languages can write runs the same tools read.
+The trace can help an on-call engineer debug unfamiliar code, including code generated by an AI agent. [decision_telemetry](https://github.com/project-minigraf/decision_telemetry) provides a Java proof of concept as a compiler plugin. Other languages can record runs for the same tools using its [run schema](https://github.com/project-minigraf/decision_telemetry/blob/main/docs/SCHEMA.md).
 
 **The problem it solves.** The same checkout runs twice. The only difference is how fast a background loyalty lookup is. Nothing fails, but the totals differ: 12150 in one run, 13500 in the other. A diff of the two runs points to a cache lookup that found nothing in the slow run, so the customer lost a discount, and to the lookup's latency as the likely cause.
 
 **Why Minigraf fits.**
 
-- One file per run matches Minigraf's one file per unit. A run is easy to attach to a bug report.
-- Call paths, decisions and the values they read form a graph, so "why did this branch go this way?" is a traversal.
-- Rules make questions about a run queryable instead of hard-coded in a tool.
+- Keep each run in one file so you can attach it to a bug report.
+- Link call paths and branch outcomes to the values each branch read.
+- Use Datalog rules to trace an outcome back to its inputs.
 - The code version is stored with each run, so you can ask how a decision behaved across releases.
 - Runs follow a language-neutral schema, so any language with Minigraf bindings can produce them.
 
@@ -770,7 +770,7 @@ The ternary in `tierOf` is not listed: it ran inside another call, not in one of
 
 - Keep a run only when an exception escaped, the code reported an anomaly, or a sample rate picked it. Most healthy runs are dropped.
 - Never store a value marked as sensitive. Store a placeholder instead.
-- Carry the run across threads, so work on a thread pool joins the run that started it.
+- Pass the run ID to thread-pool work so its events go into the same trace.
 - Cap the nodes per run, and record how many were dropped.
 - Compare two runs by site and position, never by node id: ids and timing differ between runs of the same code.
 - Store values as stable display strings. Identity hashes, addresses and timestamps fill a diff with noise.
@@ -779,7 +779,7 @@ The ternary in `tierOf` is not listed: it ran inside another call, not in one of
 
 ## Actor state
 
-Give each actor its own Minigraf file. The actor is the only writer, so it matches Minigraf's single writer. Its state is a graph that other actors, tools and people can query, not a blob only the actor can read. This fits finite state machine (FSM) actors best: the states, the transitions and most of the rules that pick a transition can be facts and rules instead of code.
+Give each actor its own Minigraf file and make the actor its only writer. Store state and transitions as facts so other actors and tools can query them. For a finite state machine (FSM) actor, Facts and Datalog rules can express most transition criteria.
 
 **Questions it answers**
 
@@ -871,7 +871,7 @@ The same loop serves every FSM actor. Only the graph differs.
        (not-join [?a] (open-dispute ?a))])
 ```
 
-A guard is a rule over everything the actor has seen, not a check of a few fields. The `no-open-dispute` guard is a negation over the claim's disputes. Now the claim gets messages:
+A guard can query any recorded actor state. The `no-open-dispute` guard checks whether the claim has an unresolved dispute. Now the claim gets messages:
 
 ```datalog
 ;; Transaction 3: a dispute opens
@@ -1004,11 +1004,11 @@ An invariant is a query that should always return nothing. Run it after each tra
 
 The meaning of old facts still needs care when the code changes, for example when a state is renamed or split in two. Fix that with correcting facts or with rules that map old names to new ones. Messages in flight still need a versioned format.
 
-**Link to decision telemetry.** The runs record decisions in the declarative part of the actor. [Decision telemetry](#decision-telemetry) covers the parts that stay as code: the actions, turning messages into facts, and hot paths. Tag both with the same message id to join them, and carry a causation id on each message to follow a decision across actors. Keep telemetry in a file of its own, not in the actor's state file or the central log: it describes what happened, it is not state.
+**Link to decision telemetry.** The actor would record its transition choices in the run records in its state file. [Decision telemetry](#decision-telemetry) could trace the code that runs actions or converts messages into facts. Those traces describe what the code did; they would live in a separate file, not the actor's state file or the central log. An application could read both files and match records by message ID, then follow causation IDs across actors.
 
 **Where to build it.**
 
-- Keep the core free of any actor runtime: "which transitions may this message fire?" and "commit this run with its log offset". Each runtime then needs only a thin adapter.
+- Keep the core independent of the actor runtime. The core would expose two operations: list the transitions a message can trigger and commit the chosen run with its log offset. A runtime adapter would call them.
 - In Rust, Ractor or Kameo, on one node, is the quickest way to try the idea.
 - On the JVM, Apache Pekko has cluster sharding (one owner per actor), passivation, persistence with a pluggable journal, and an FSM style. Vert.x has no sharding, so that hard part would be yours to build.
 - For agents in Python, Ray's named actors give one owner per name.
@@ -1029,9 +1029,9 @@ The meaning of old facts still needs care when the code changes, for example whe
 
 Record every CRDT operation a replica receives, and what the replica showed after each merge. Store each replica in its own Minigraf file. Then ask what a replica knew when a user saw a value, which operations were still on the way, and which deleted data every replica has seen.
 
-Minigraf does not merge or sync anything here. A CRDT library such as Automerge or Yjs does the merge. Minigraf sits next to it, records each operation as it arrives, and answers questions about the merge later. This is the same pattern as [actor state](#actor-state): one writer per file, and the file is a view you can query.
+A CRDT library such as Automerge or Yjs merges the operations. Minigraf does not merge or sync them. Each replica records the operations it receives in its own Minigraf file. As with [actor state](#actor-state), each file has one writer. Other processes can query the records.
 
-**The problem it solves.** A user on replica B sees the title "Draft" at 10:05. Another user on replica C wrote "Final" at 10:01. Is this a merge bug, or a late sync? A CRDT library shows the merged state. It does not show when each operation reached each replica. With both time axes, the answer is two queries: C's write reached B after 10:05, and B then picked "Final". The merge was correct. The sync was late.
+**Example.** A user on replica B sees the title "Draft" at 10:05. A user on replica C wrote "Final" at 10:01 (valid time). B's transaction time records when B received the write. Assuming comparable replica clocks, the example distinguishes late delivery from a merge error: B received the write after 10:05 and then selected "Final".
 
 **Questions it answers**
 
@@ -1251,4 +1251,4 @@ Formal verifiers such as Verus, Creusot, Kani and Dafny prove properties of code
 
 **How to feed it.** No verifier needs to change. An adapter reads the verifier's machine-readable output after each CI run and writes facts. Keep large blobs, such as the obligation formulas, out of the graph: store them as files and reference them by hash.
 
-**Limits.** The solver never touches the database. Minigraf stores results; it does not help prove anything. A plain proof cache is better served by a key-value file, and per-run timing at high volume is time-series data. Few teams run formal verifiers today, but the same adapter shape works for any CI result. AI agents now write proofs too, and retry many times. A record of failed attempts and their counterexamples is agent memory with an audit trail.
+**Limits.** The solver does not use Minigraf. The database only stores its results. Use a key-value store for a proof cache and a time-series database for high-volume timing data. An importer can also read other machine-readable CI results. For agent-generated proofs, record failed attempts and their counterexamples so reviewers can see what changed.
