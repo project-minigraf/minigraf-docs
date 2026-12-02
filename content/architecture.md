@@ -349,7 +349,7 @@ Sidecar     <db>.wal, version 2: the header records the base generation.
   - the other meta page.
 - Pages freed by one checkpoint are reused by later ones. The free list is read only as far as it is needed, and new pages are pushed onto its head.
 - A crash or torn write at any point leaves the previous checkpoint intact. Open never rebuilds an index.
-- Cost follows the change:
+- Checkpoint cost depends on how many pages changed:
 
 | Checkpoint | 10k facts | 100k facts | 1M facts |
 |---|---|---|---|
@@ -357,7 +357,7 @@ Sidecar     <db>.wal, version 2: the header records the base generation.
 
   One new fact at 100k facts writes 16 pages.
 
-**Density.** About 142 bytes per fact, history included, at 1.15M facts in #433's shape (about 10 attributes per entity, 20 % multi-valued, 10 % retracted and re-asserted). v7 used about 2 KB per fact as measured.
+**Density.** On the 1.15M-fact dataset described in #433, the measured size was about 142 bytes per fact including history. The dataset had about 10 attributes per entity, with 20 % multi-valued and 10 % retracted and re-asserted. In the measurement for v7, the size was about 2 KB per fact.
 
 **Integrity.**
 - A damaged page fails the read or checkpoint that reaches it, with `STG-029` (CRC), `STG-030` (page id) or `STG-031` (generation). It never returns wrong or fewer rows.
@@ -418,11 +418,11 @@ On open, the WAL is replayed only on top of the generation it was written agains
 
 A WAL created after a later checkpoint than the file holds, as when a backup of the `.graph` is restored and the current WAL is left in place, fails at open with `STG-047`, read-write and read-only, and both files are left unmodified. Replaying it would apply the later transactions and silently miss the ones between the two checkpoints. A WAL with an older base generation, left by a crash between a checkpoint's commit and its WAL delete, replays as before.
 
-**Large transactions.** `transact` and `retract` are read one fact at a time, so a statement's size never multiplies in memory while it is parsed. A transaction becomes *large* on a file database when its facts would pass one chunk (`OpenOptions::transaction_chunk_facts`, default 65,536 facts; smaller values hold less memory and take longer): a larger statement passed to `execute`, or the `WriteTransaction` statement that takes its staged facts past it. From then on it holds at most one chunk of facts in memory:
+**Large transactions.** Minigraf parses `transact` and `retract` one fact at a time, so parsing does not multiply the statement's memory use. On a file database, a transaction becomes *large* when its facts would pass one chunk: a larger statement passed to `execute`, or a `WriteTransaction` statement that takes its staged facts past that limit. Set the chunk size with `OpenOptions::transaction_chunk_facts` (65,536 facts by default). Smaller chunks use less memory and take longer. After the switch, the transaction holds at most one chunk of facts in memory:
 
 - The WAL file is created, header only, before the transaction writes its first page; the transaction never writes a WAL entry.
 - Its facts go, a chunk at a time, into copy-on-write trees that start as the committed generation's, together with the uncheckpointed facts of earlier transactions. Readers keep reading the committed generation.
-- In a `WriteTransaction` each statement has a base: a rejected statement returns the trees to it, and the transaction stays usable. A later statement that writes a fact an earlier statement wrote replaces it (the last statement decides each fact, as in a small transaction).
+- If a statement in a `WriteTransaction` is rejected, Minigraf restores the copy-on-write trees to their state before that statement. The transaction stays usable. A later statement that writes a fact an earlier statement wrote replaces it (the last statement decides each fact, as in a small transaction).
 - Commit is a checkpoint: the next meta page is the commit point, then the WAL is deleted. The transaction's `tx_id` is the time it became large.
 - A crash before the commit point leaves the database as it was: the WAL says which generation to open, even on a new file. A rollback leaves the file as it was too; the next checkpoint, like the first one after a WAL is found at open, writes a meta page before it deletes the WAL.
 
@@ -432,7 +432,7 @@ Queries inside a `WriteTransaction` read the committed indexes and uncheckpointe
 CRC32-protected entries ensure partial writes (from crashes) are safely discarded. Every WAL write is followed by a flush to disk, controlled by `OpenOptions::synchronous` (see [Performance Tuning](performance-tuning#configuration-knobs)):
 
 - **`SyncMode::Full`** (default) — `fdatasync` after every entry. Matches Minigraf's original always-fsync behavior; every committed `transact`/`retract` is durable immediately.
-- **`SyncMode::Normal`** — no per-write flush. Entries are still `write_all()`'d (safe across an ordinary process crash) but not forced to disk until the next checkpoint (auto-threshold, explicit `checkpoint()`, or clean close). Data written since the last checkpoint is lost only on OS crash or power loss, not process death. Intended for bulk loaders that can safely re-run from a checkpoint watermark.
+- **`SyncMode::Normal`** — no per-write flush. Entries are still `write_all()`'d (safe across an ordinary process crash) but not forced to disk until the next checkpoint (auto-threshold, explicit `checkpoint()`, or clean close). Data written since the last checkpoint is lost only on OS crash or power loss, not process death. Intended for bulk loaders that can safely re-run from a checkpoint position they recorded.
 
 `checkpoint()` itself always fsyncs the main `.graph` file regardless of `synchronous` — it remains the hard durability boundary in both modes.
 
@@ -441,7 +441,7 @@ The WAL writer keeps no mode: each entry is appended with its transaction's, whi
 <!-- @end -->
 
 <!-- @since v2.0.5 -->
-Opening a database for writing cuts the WAL back to the end of its last valid entry, and syncs it, before anything is appended, so a new entry always lands where replay reaches it. After a failed WAL write or sync, later writes through that handle fail with `WAL-007` until the database is reopened or a `checkpoint()` succeeds. The transaction whose write failed is not applied; after a reopen it is there in full or not at all.
+When opening a database for writing, Minigraf truncates the WAL after the last valid entry and syncs it before appending anything. WAL replay always reaches entries appended after that point. After a failed WAL write or sync, later writes through that handle fail with `WAL-007` until the database is reopened or a `checkpoint()` succeeds. The transaction whose write failed is not applied; after a reopen it is there in full or not at all.
 <!-- @end -->
 
 <!-- @since v3.0.0-alpha -->
