@@ -10,7 +10,7 @@ order: 5
 
 ## Scenario
 
-Clara places a large order for three items: NoiseCancel Pro headphones, a ClearView 27" Monitor, and a USB-C Cable. Corestore picks and ships two of them right away; the third — the cable — sits in the warehouse waiting for a restocking truck. The operations team needs to know which item is still unshipped. More broadly, the catalog team wants to identify products that no customer has ever ordered, and the customer success team wants to flag customers who have never had a completed delivery. All of these questions share a common shape: find things for which some other fact does *not* exist. That is what negation is for.
+Clara orders three items: NoiseCancel Pro headphones, a ClearView 27" Monitor, and a USB-C Cable. Corestore ships the first two; the cable is still in the warehouse. Use negation to find the order item with no shipment, products with no orders, or customers with no completed deliveries.
 
 ---
 
@@ -95,7 +95,7 @@ To find products that no customer has ordered at any time, you need a variable t
 3 result(s) found.
 ```
 
-`not-join [?p]` declares that `?p` is the shared variable bridging outer and inner scope. `?item` is purely existential — it only exists inside the `not-join` body. The query asks: for each product `?p` with a name, is there any order-item entity pointing to it? If no such `?item` exists, the product has never been ordered.
+The outer query passes only `?p` into `not-join`. The order-item variable `?item` is local to that clause. The query returns a named product only if no order item refers to it.
 
 BudgetBook 14, Compact Keyboard, and PhoneX 11 have no order-item facts. The other products — LaptopPro 15 (Ben's order), NoiseCancel Pro, ClearView 27" Monitor, USB-C Cable, and PhoneX 12 — have all appeared in at least one order.
 

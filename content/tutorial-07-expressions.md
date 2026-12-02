@@ -10,7 +10,7 @@ order: 7
 
 ## Scenario
 
-The Corestore team needs to answer questions that go beyond pattern matching: which products are affordable, what did an order line item actually cost, which deliveries arrived late, and which SKUs follow the expected naming convention? These questions call for **expression clauses** — inline computations and predicates that run inside a `:where` block after the pattern clauses have bound their variables.
+Use expressions in `:where` to calculate an order item’s cost, filter prices, find late deliveries or test an SKU’s format. Put each expression after the clauses that bind its variables.
 
 Expression clauses come in two forms. A **filter** keeps only the bindings where its expression is truthy:
 
@@ -24,7 +24,7 @@ A **binding** evaluates its expression and assigns the result to a new variable 
 [(* ?qty ?price) ?line-total]
 ```
 
-Both forms share one hard rule: every `?variable` that appears inside the expression must already have been bound by an earlier `:where` clause. Minigraf checks this statically — using an unbound variable is a parse error, not a silent no-result.
+Bind every variable used in an expression in an earlier `:where` clause. Minigraf rejects an unbound variable at parse time rather than returning no results.
 
 ---
 

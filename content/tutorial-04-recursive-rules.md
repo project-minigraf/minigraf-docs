@@ -10,7 +10,7 @@ order: 4
 
 ## Scenario
 
-Alice opens the Electronics page and wants to see everything in that section — not just the top-level categories, but every product at any level of nesting. The category tree is four levels deep in places: Electronics → Audio → Headphones → Noise-Cancelling. A flat query can only reach direct children. A recursive rule lets the engine walk the full tree without knowing its shape in advance.
+Alice opens Electronics and wants to see products in every subcategory. The tree has four levels in places: Electronics → Audio → Headphones → Noise-Cancelling. A single parent lookup finds direct children. A recursive rule follows `:category/parent` through all levels.
 
 ---
 
