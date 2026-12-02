@@ -21,9 +21,7 @@ For each core release, including a prerelease, every binding publishes at the ma
 
 ## AI Agents
 
-Minigraf is a natural fit for agents that need **verifiable reasoning** — the ability to reconstruct exactly what the agent knew at the moment it made a decision, even after its beliefs have been updated or corrected.
-
-Because every fact carries both a *transaction time* (when it was recorded) and a *valid time* (when it was true in the world), an agent's entire decision-making lineage is preserved and queryable:
+An application can record the facts an agent uses and query them as of the transaction where it made a decision. Transaction time identifies the transaction in which the fact was stored; valid time describes when it applied. A later correction leaves the earlier record available to query. Minigraf does not automatically record the agent's reasoning. In this example the application records a belief and later corrects it:
 
 ```datalog
 ;; Agent records a belief
@@ -42,35 +40,33 @@ Because every fact carries both a *transaction time* (when it was recorded) and 
 
 ### Use cases
 
-- **Agent memory with provenance** — Store what an agent believes, retract and correct without losing history, replay past states to audit decisions
-- **Verifiable reasoning** — Post-hoc root cause analysis: rewind to the exact knowledge state at the moment of a mistake
+- **Agent memory**: Record, retract and correct the agent's inputs without discarding earlier records.
+- **Decision review**: Use `:as-of` to inspect the recorded facts at the time of a decision.
 - **Task planning graphs** — Model a DAG of sub-tasks as a graph; update dependencies over time; query historical task states with `:as-of`
 - **Code dependency agents** — Embed call graphs or module dependency graphs; traverse with recursive Datalog rules
-- **Multi-agent coordination** — Each agent carries its own `.graph` file as private embedded memory — no shared server, no network calls, no contention
+- **Multi-agent coordination**: Give each agent its own local database and share selected facts through the application.
 
-### Why embedded is a feature, not a limitation
+### Local agent storage
 
-An agent's memory is private to that agent instance. Embedding Minigraf directly in the agent's process means no network latency, no external service to manage, offline-capable operation, and a portable `.graph` file that travels with the agent. The single-file model also makes agent memory trivially snapshotable, versioned, or rolled back.
+Minigraf runs inside an agent's process. The agent can query its local files offline without a database server. To copy a native database for an [offline backup](https://github.com/project-minigraf/minigraf/blob/b4534bccb60341a578352d7c5c7f958370e8785c/docs/DURABILITY.md#backups), close every handle and include the WAL if one is present.
 
-### Scope: per-agent-instance memory, not a shared fleet brain
+### One database per agent instance
 
-Minigraf is designed for *one agent instance, one `.graph` file*. This is a deliberate constraint.
-
-In a distributed fleet where multiple agent nodes need to share a single memory store, Minigraf is the wrong tool — use a distributed database for that layer. But for the common case of an agent handling a session, a task, or a user interaction on a single machine, the single-file model is an advantage.
+Give each agent instance its own local `.graph` file. Use a separate shared store if multiple nodes need access to the same state.
 
 **Practical patterns for distributed deployments:**
 
-- **Sticky sessions**: Route a given user or task ID consistently to the same node. The agent's local `.graph` stays coherent for the lifetime of that session.
-- **Worker-local reasoning (L1 cache pattern)**: Use Minigraf for high-speed private reasoning during a task. At task completion, flush audited results to a central store. Minigraf handles the "internal monologue"; the central store handles global state.
-- **Swarm / multi-agent**: Each agent carries its own `.graph` brain. Agents coordinate by passing small serialised sub-graphs to each other rather than sharing a database.
+- **Session routing**: Send requests for the same session or task to the same worker.
+- **Local task data**: Keep intermediate facts on the worker and write selected results to a shared store when the task finishes.
+- **Exchanging facts**: Agents can send serialized facts to one another instead of sharing a database file.
 
 ### A note on bitemporality and clock drift
 
-Minigraf's transaction time is based on `tx_count` — a monotonic counter *per database instance*, not wall-clock time. Clock drift between machines does not affect the correctness of the bitemporal ordering within a single `.graph` file. The concern only arises if you attempt to merge two independently-operated instances, which Minigraf does not support.
+The `tx_count` counter orders transactions within one database without using a wall clock. Do not compare counters from different databases to infer the order of writes across devices. Minigraf does not merge independently written databases.
 
-### Prepared statements for the agentic memory loop
+### Prepared queries for agent memory
 
-An agent running thousands of belief-state queries per session should not re-parse and re-plan the same query shape on every call. Prepared statements eliminate that overhead:
+Prepare a frequently repeated query once to avoid parsing it on every call. Each execution still plans the query using the bound values:
 
 ```rust
 // Prepare once at session startup
@@ -90,7 +86,7 @@ for (entity_id, tx) in agent_queries {
 }
 ```
 
-The query plan — join order, index selection, temporal filter structure — is computed once at `prepare()` time and reused on every `execute()`. Only the bind values differ. This is the `$slot` temporal parameterisation pattern: the same loop runs at any historical snapshot by varying the `TxCount` or `Timestamp` bind value.
+Choose a historical snapshot by passing a `TxCount` or `Timestamp` for the `$tx` slot.
 
 ### Pairing with vector stores (GraphRAG pattern)
 
@@ -428,13 +424,13 @@ let json = try await Task.detached(priority: .utility) {
 
 ### A note on sync
 
-Minigraf does not provide built-in sync — this is intentional. The recommended pattern: use Minigraf for high-speed local reasoning; at sync points, export the facts you want to share and merge them into a central store using your application's conflict resolution logic. The bitemporal timestamps make conflict detection straightforward: compare `tx_count` values to determine which device recorded a fact first.
+Minigraf does not sync databases. Export the facts you want to share and merge them using your application's conflict rules. Use your application's own data to order writes across devices; `tx_count` belongs to one database.
 
 ---
 
 ## WASM / Browser
 
-Minigraf's single-file, zero-configuration design maps cleanly onto the browser environment. The Phase 8.1a WASM backend (complete as of v0.20.0) persists data in IndexedDB using page-granular records (one IndexedDB entry per 4KB page), giving browser applications a persistent, queryable graph database with no server required.
+The browser build runs queries without a database server. Its IndexedDB backend stores each 4 KiB database page in a separate record.
 
 ### Why a graph database in the browser
 
@@ -442,7 +438,7 @@ Most browser-side storage APIs (localStorage, IndexedDB raw) are key-value store
 
 ### Why bitemporality matters for local-first web apps
 
-Browser apps built on a local-first architecture face the same eventual-consistency problem as mobile: users make changes offline, and those changes may need to be corrected or reconciled later. The bitemporal model gives a principled way to record corrections without destroying history.
+Users can make changes offline that the application later needs to reconcile. Record when a change was valid and when the app learned about it. A later correction does not erase the earlier record from transaction history.
 
 ### Use cases
 
@@ -624,13 +620,19 @@ after meta rot. See [durability and recovery](durability#browser-storage-modes).
 <!-- @range v2.0.12..v3.0.0-alpha -->
 #### Durability when an IndexedDB write fails
 
-`BrowserDb` stores each write in one IndexedDB transaction, and that transaction lands whole or not at all. When it fails (for example `QuotaExceededError`), the write rejects with `[STG-048]` and the handle is *failed*: every later `execute` write, `checkpoint` and `importGraph` rejects with `[STG-046]` and changes nothing. Queries, rule registration and `exportGraph()` keep working. `exportGraph()` exports the in-memory state, including the rejected write, so it does not acknowledge durability. Reopen the database to recover: it holds the state from before the failed write, never part of it ([#894](https://github.com/project-minigraf/minigraf/issues/894)).
+`BrowserDb` commits each write in one atomic IndexedDB transaction. If that transaction fails, for example with `QuotaExceededError`, the write rejects with `[STG-048]`. Any later `execute` write, `checkpoint` or `importGraph` rejects with `[STG-046]` and changes nothing.
+
+Queries, rule registration and `exportGraph()` still work. An export reads memory and includes the rejected write even though it never reached storage. Reopen the database to return to the state before the failed write, with no partial changes ([#894](https://github.com/project-minigraf/minigraf/issues/894)).
 <!-- @end -->
 
 <!-- @since v3.0.0-alpha -->
 #### Durability when an IndexedDB write fails
 
-`BrowserDb` stores each write in one IndexedDB transaction, and that transaction lands whole or not at all. When it fails (for example `QuotaExceededError`), the write rejects with `[STG-048]` and the handle is *failed*: every later `execute` write, `commit()`, `checkpoint` and `importGraph` rejects with `[STG-046]`, starts no IndexedDB transaction and changes nothing, as on native and OPFS. A flush waits for the flushes of earlier writes and is never sent if one of them failed; `checkpoint()` resolves only once every earlier write is stored. Queries, cursors, prepared queries, rule registration, `beginWrite()` staging, `exportGraph()` and `close()` keep working. Work applied in memory before the failure stays readable, and `exportGraph()` includes it, so it does not acknowledge durability. Reopen the database to recover: it holds the state from before the failed write, never part of it. A failed `BrowserDb.open()` migration write rejects with `[STG-048]` and returns no handle ([#894](https://github.com/project-minigraf/minigraf/issues/894)).
+`BrowserDb` commits each write in one atomic IndexedDB transaction. If it fails, for example with `QuotaExceededError`, the write rejects with `[STG-048]`. Later `execute` writes, `commit()`, `checkpoint` and `importGraph` reject with `[STG-046]` and change nothing, matching native and OPFS. They do not start an IndexedDB transaction. Each flush waits for earlier flushes and is not sent if one has failed. A successful `checkpoint()` means every earlier write reached storage.
+
+Queries, cursors, prepared queries, rule registration, `beginWrite()` staging, `exportGraph()` and `close()` still work. Changes applied in memory before the failure remain readable and appear in exports, even if the write never reached storage.
+
+Reopen the database to return to the state before the failed write, with no partial changes. If a migration write fails during `BrowserDb.open()`, it rejects with `[STG-048]` and returns no handle ([#894](https://github.com/project-minigraf/minigraf/issues/894)).
 <!-- @end -->
 
 ---
@@ -992,5 +994,5 @@ try {
 
 The browser differs in three ways. `beginWrite()` takes no options. There is no WAL or large-transaction promotion: `commit()` applies the transaction at once and its promise resolves after the IndexedDB write or OPFS flushes (subject to the browser storage guarantees). And while a transaction is open, every other `BrowserDb` call that reads or writes (`execute`, `query`, `prepare`, `checkpoint`, `importGraph`, another `beginWrite`, a prepared query's runs) throws or rejects with `[INT-001]`, so other asynchronous code cannot mistake the database for the transaction. `tx.incomingRefs(target, maxLinks, maxRecords)` is synchronous and starts no flush. It reports `[API-018]` once `commit()` is called, including while its promise is pending.
 
-The WASI package (`@minigraf/wasi`) is the REPL, not a library: every command it reads commits on its own, and a command that fails leaves the ones before it committed. It has no explicit transactions or incoming-reference lookup. Use Rust compiled for WASI or a transaction-capable binding for discover-then-delete workflows.
+The WASI package (`@minigraf/wasi`) is the REPL, not a library: every command it reads commits on its own, and a command that fails leaves the ones before it committed. It has no explicit transactions or incoming-reference lookup. Use Rust compiled for WASI or a binding with transactions if you need to look up incoming references before deleting an entity.
 <!-- @end -->
