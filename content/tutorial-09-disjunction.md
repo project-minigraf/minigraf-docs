@@ -10,7 +10,7 @@ order: 9
 
 ## Scenario
 
-Corestore's delivery tracking page needs a list of all orders that are either `:shipped` or `:delivered`. A product search page needs to show items from either the Audio or Mobile categories. Clara's refund request covers items from two separate orders — and finding them requires branching on which order an item belongs to. All three of these questions share the same shape: match rows that satisfy *any one of several alternatives*. That is what disjunction (`or` and `or-join`) is for.
+Use `or` or `or-join` when a row can match any of several alternatives. Corestore can show orders marked `:shipped` or `:delivered`, products in Audio or Mobile, or items from either of Clara's two orders.
 
 ---
 
@@ -103,7 +103,7 @@ All branches of an `or` must introduce the **same set of new variable names**. A
     [?order :order/status :delivered])
 ```
 
-The rule exists because the outer query needs to know, statically, which variables are in scope after the `or` clause. If branches named their outputs differently, the shape of the result set would be ambiguous.
+Every `or` branch must bind the same new variables. This lets Minigraf check which variables are available to the clauses that follow.
 
 ---
 
@@ -249,7 +249,7 @@ Every variable listed in `[join-vars]` must already be bound by clauses that app
                  [?item :order-item/order :clara-order-2])])
 ```
 
-The reason is the same as for `not-join`: the engine needs to evaluate the outer binding before it can enumerate candidates for the existential branches. If a join variable is not yet bound, there is nothing to match inside the branches. Note that the fix above is purely a clause reordering — moving `[?item :order-item/product ?p]` before the `or-join` is the only change required.
+As with `not-join`, the outer query must bind each join variable before Minigraf checks the branches. Move `[?item :order-item/product ?p]` above `or-join` to bind `?p`. Nothing else in the query needs to change.
 
 ---
 
