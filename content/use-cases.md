@@ -4,7 +4,7 @@ nav: Use cases
 section: Reference
 order: 40
 ---
-Minigraf is designed for three primary deployment targets: AI agents, mobile apps, and WASM/browser. All three benefit from the same core properties — single-file, embedded, zero-configuration, bi-temporal.
+This guide shows how to use Minigraf in AI agents, mobile apps, and the browser. It runs inside the application without a separate database server, and its queries can use both transaction time and valid time.
 
 <!-- @until v3.0.0-alpha -->
 **Support tiers.** The Rust crate and the Python binding are **Tier 1**: fully tested. Node.js, browser WASM, WASI, Java/JVM, Android, Swift and C are **Tier 2 (experimental)**: built and smoke-tested in their own repositories. Tier 1 platforms are Linux (ext4, xfs), macOS (APFS) and Windows (NTFS) on local disk. See [support tiers](https://github.com/project-minigraf/minigraf/blob/main/PHILOSOPHY.md#support-tiers) and, before adopting, the [known issues in the current release](https://github.com/project-minigraf/minigraf/issues/421).
@@ -13,9 +13,9 @@ Minigraf is designed for three primary deployment targets: AI agents, mobile app
 **Support tiers.** The Rust crate, the Python binding and browser WASM are **Tier 1**: fully tested. Node.js, WASI, Java/JVM, Android, Swift and C are **Tier 2 (experimental)**: built and smoke-tested in their own repositories. Tier 1 platforms are Linux (ext4, xfs), macOS (APFS) and Windows (NTFS) on local disk. See [support tiers](https://github.com/project-minigraf/minigraf/blob/main/PHILOSOPHY.md#support-tiers) and, before adopting, the [known issues in the current release](https://github.com/project-minigraf/minigraf/issues/421).
 <!-- @end -->
 
-Every core release publishes every binding, including Tier 2, in lock-step with core. A binding that cannot publish blocks the release.
+For each core release, including a prerelease, every binding publishes at the matching version. This includes Tier 2. A binding that cannot publish blocks the release.
 
-**Developer tooling ideas.** Minigraf also fits tools for software teams. [Developer Tooling Ideas](developer-tooling-ideas) describes several that could be built on it, with a fact schema and queries for each. None of them exist as official tools yet.
+**Developer tooling ideas.** See [Developer Tooling Ideas](developer-tooling-ideas) for proposed tools, fact schemas, and example queries. These are examples, not official tools.
 
 ---
 

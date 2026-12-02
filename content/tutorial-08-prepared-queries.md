@@ -10,13 +10,13 @@ order: 8
 
 ## Scenario
 
-Corestore's backend runs the same queries on every customer page load, every product lookup, and every delivery status check. Parsing the same query string on every API call wastes CPU — and in a hot path that fires hundreds of times per second, that waste compounds quickly. **Prepared queries** move parsing to startup time; bind slots substitute the variable parts at execute time.
+Corestore runs the same queries for many customer pages, product lookups, and delivery status checks. Prepare those queries once and supply the customer, product, or order values through bind slots when you run them.
 
 ---
 
 ## Why prepare?
 
-Parsing a Datalog query involves tokenising the input, building an AST and checking safety constraints (every variable in `:find` must be bound in `:where`). When the query shape never changes between calls, doing that work on every invocation is unnecessary overhead. Prepared queries pay the parse cost once at startup; each subsequent `execute()` substitutes the bind values, plans the query with them (index selection and join reordering) and runs it. Planning with the actual values lets the planner use them.
+Preparing a query parses it once and checks its variable bindings. Each `execute()` fills the bind slots, uses those values to choose indexes and the join order, and runs the query.
 
 ---
 
@@ -172,7 +172,7 @@ The attribute position in a triple pattern is **not** a valid bind slot:
 `prepare()` rejects it with `API-023`. A missing bind value at execute time is `API-022`, and a bind value of the wrong kind for its slot is `API-024`.
 <!-- @end -->
 
-The reason is architectural: Minigraf's query optimizer selects which index to use — EAVT, AEVT, AVET, or VAET — based on which positions of a pattern are known, and the attribute is the primary discriminator for that decision. A query whose attribute could change would need a different kind of plan for every value, so the attribute is fixed when the query is prepared.
+The choice of index (EAVT, AEVT, AVET, or VAET) depends on which parts of a pattern are known, including the attribute. Prepared queries require a fixed attribute.
 
 When you genuinely need to query across different attributes, write separate prepared queries — one per attribute — and call whichever one matches the lookup you need.
 
@@ -284,7 +284,7 @@ Set values come back as JSON arrays from `execute`, and with their elements' typ
 
 ## REPL equivalent
 
-The REPL does not support bind slots — every query uses literal values. Prepared queries are an API feature for production applications where parse overhead matters and query shapes are stable. When exploring the database interactively or testing query logic, write queries with literal values in the REPL; port them to prepared queries when integrating into application code.
+The REPL requires literal values. Use the application API to prepare queries you run repeatedly with different values.
 
 ---
 

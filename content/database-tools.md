@@ -5,7 +5,7 @@ section: Reference
 order: 25
 since: v3.0.0
 ---
-Rust APIs for tools that work on a whole database: backups, inspectors, integrity checks and offline migrations. The language bindings expose the same shape; see each binding's documentation for its names. For when to use them (backup and restore procedures, crash recovery, and what each storage error asks you to do), see [Durability and Recovery](durability).
+Rust APIs for tools that work on a whole database: backups, inspectors, integrity checks and offline migrations. See each binding's documentation for the tools it provides and what they are called. For when to use them (backup and restore procedures, crash recovery, and what each storage error asks you to do), see [Durability and Recovery](durability).
 
 <!-- @since v3.0.0-alpha -->
 For references to one entity before a delete, use the write transaction's
@@ -75,7 +75,7 @@ for record in src.fact_log(&FactFilter::new())? {
 out.finish()?;
 ```
 
-- Records must arrive in transaction order (`API-015`); gaps are allowed. Leaving a transaction out leaves a hole, and `:as-of` on it shows the state before. `advance_tx_count` keeps the source's counter after trailing purged transactions.
+- Records must arrive in transaction order (`API-015`); gaps are allowed. If you omit a transaction, an `:as-of` query for its number returns the preceding state. `advance_tx_count` keeps the source's counter after trailing purged transactions.
 - One transaction has one `tx_id` (`API-016`), and values obey the usual size limits (`WAL-003`). A rejected record changes nothing.
 - The file keeps the rules of a normal write: an empty or inverted window is `API-019`, a second window of one fact in one transaction `API-011`, and an assertion and a retraction of one fact in one transaction `API-020`. A source written before these rules (v2.x, or early v3 builds) can break them, and copying it fails at the first such record; repair those records in the loop. The [error reference](error-reference) describes each repair.
 - There is no WAL. Records are committed in batches with the normal copy-on-write checkpoint, never splitting a transaction. The file is built at `<path>.partial` and renamed into place by `finish`, so a crash never leaves a partial file at `path`. An existing target or WAL is `STG-043`.
@@ -91,7 +91,7 @@ if !report.is_ok() {
 }
 ```
 
-Page checksums turn a torn or rotted page into an error on the read that reaches it (`STG-029` to `STG-031`). `verify()` finds the damage they cannot see: it walks every committed page and returns an `IntegrityReport` with one structured error per finding.
+When a read encounters a partially written or corrupted page, the page checks return an error in the range `STG-029` to `STG-031`. `verify()` reads every committed page and checks for inconsistencies that checksums miss. It returns an `IntegrityReport` with one structured error per finding.
 
 | Code | Finding |
 |---|---|

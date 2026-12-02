@@ -201,7 +201,7 @@ Design: [docs/specs/2026-10-12-search-design.md](docs/specs/2026-10-12-search-de
   `:term/text` and `:term/blobs`, a string `"<blob>:<weight> …"` of at most 3,000 bytes (format
   v7 limits a fact to 4,080). Weight is 1 per occurrence plus 10 per occurrence in a heading.
   Blob entities hold `:blob/hash` and `:blob/anchor` (the id of the heading the blob starts with).
-  The index is version-free; results are scoped by joining with `docs.graph` at `:valid-at`.
+  The index includes text from all versions. A join with `docs.graph` at the selected `:valid-at` value filters the results.
   One entity per term chunk was chosen over one per (term, blob): 8 MB and 23–51 ms against
   47 MB and 320+ ms (benchmark in the spec).
 - **Text and tokens.** `render()` collects each fragment's text and heading text from the

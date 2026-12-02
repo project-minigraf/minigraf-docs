@@ -4,12 +4,11 @@ nav: Overview
 section: Start
 order: 0
 ---
-Minigraf is a tiny, portable bi-temporal graph database with Datalog queries: embedded, single-file, with time travel. These docs cover every release from v2.0.0 on. Pick a version at the top of the page; [What changed](site:diff/) compares two versions.
+Minigraf is an embedded graph database. Native applications can store a graph and its history in a single file. With Datalog, you can ask when a fact applied and when the database recorded it. These docs cover every release from v2.0.0 on. Pick a version at the top of the page; [What changed](site:diff/) compares two versions.
 
 ## Tutorials
 
-A step-by-step introduction to Minigraf's Datalog dialect, driven by a real-world
-e-commerce storyline. Each section builds on the last.
+Learn Minigraf's Datalog using Corestore, a fictional electronics shop. Run the sections in order; they use the same dataset.
 
 - [Setup — Install Minigraf and load the Corestore dataset](tutorial-setup)
 - [1. Basic transact + query](tutorial-01-basic-transact-query)
@@ -26,8 +25,7 @@ e-commerce storyline. Each section builds on the last.
 
 ## Cookbook
 
-Problem-oriented recipes for common Minigraf patterns. Each recipe is self-contained:
-a one-line problem statement, the Datalog (or Rust API where needed), and brief notes.
+Each recipe starts with a task, shows the Datalog or Rust code, and explains the result.
 
 - [Graph Traversal Patterns](cookbook-graph-traversal) — neighbors, transitive closure,
   reachability, leaf detection, degree, property graphs, edge reification
@@ -48,10 +46,10 @@ a one-line problem statement, the Datalog (or Rust API where needed), and brief 
 <!-- @since v3.0.0-alpha -->
 - **[Architecture](architecture)** — Module structure, EAV data model, file format (v8), WAL layout, storage internals, and cross-platform workspace crates
 <!-- @end -->
-- **[Use Cases](use-cases)** — Detailed guides for the three primary deployment targets: AI agents, mobile apps, and WASM/browser
+- **[Use Cases](use-cases)** — Examples for AI agents, mobile apps, and the browser
 - **[Comparison](comparison)** — Side-by-side comparison with XTDB, Cozo, Datomic, GraphLite, petgraph, IndraDB, SurrealDB, and time-series databases; temporal vs. time-series explainer
 - **[Learning Resources](learning-resources)** — Curated links for Datalog, temporal databases, and SQLite internals
-- **[Performance Tuning](performance-tuning)** — cost model, configuration knobs, query patterns, and benchmark reference
+- **[Performance Tuning](performance-tuning)** — cost model, settings, query patterns, and benchmark reference
 
 ## Packages
 

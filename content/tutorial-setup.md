@@ -8,7 +8,7 @@ This tutorial series walks through Minigraf's Datalog query language from the gr
 
 ## Meet Corestore
 
-Corestore is a fictional single-seller (initially) consumer electronics retailer. It stocks the usual suspects — laptops, phones, accessories — and processes a steady stream of orders from a small cast of customers. For most of the tutorial, there is one seller and one storefront. The final section, [Marketplace](tutorial-11-marketplace), introduces competing sellers to motivate more complex queries necessitated by the additional multi-seller layer.
+Corestore is a fictional electronics shop. Its customers order laptops, phones, and accessories. The shop starts with one seller. The [Marketplace](tutorial-11-marketplace) lesson adds more sellers and shows how to query their orders.
 
 ## The cast
 

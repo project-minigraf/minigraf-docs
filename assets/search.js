@@ -1,6 +1,6 @@
 // Site search. The index is search-<build id>.graph, loaded on first use; the build id comes from
-// the docs.graph this page already loaded, so the two always belong to the same build. Results
-// are scoped to the version being read by joining with docs.graph at :valid-at.
+// the docs.graph this page already loaded, so the two always belong to the same build. The index
+// covers all versions. Join with docs.graph at the selected :valid-at value to filter the results.
 // See docs/specs/2026-10-12-search-design.md.
 
 import {
