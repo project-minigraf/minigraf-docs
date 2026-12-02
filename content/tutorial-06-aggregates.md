@@ -10,7 +10,7 @@ order: 6
 
 ## Scenario
 
-The Corestore analytics team has three questions. First: how much has each customer spent in total? Second: what is the cheapest product in each category? Third: which products rank highest by price within their category? These questions have different shapes. The first two collapse many rows into a single summary row per group — that is what **scalar aggregates** do. The third annotates each row with a computed rank without changing the number of rows — that is what **window functions** do.
+The Corestore analytics team wants to know how much each customer spent, the cheapest price in each category, and where each product ranks by price in its category. Scalar aggregates return one summary row per group, such as a total or minimum. A window function adds a rank to each product row without changing the row count.
 
 This section also covers `:with`, a clause that controls grouping granularity and is essential for queries where you want per-item contributions without merging rows that share the same projected values.
 

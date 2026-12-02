@@ -10,7 +10,7 @@ order: 3
 
 ## The second time axis
 
-Minigraf tracks two independent time axes. Transaction time — queried with `:as-of` — records *when the database learned something*. Valid time is different: it records *when a fact was true in the real world*, independent of when it was entered. You supply valid time yourself via `{:valid-from "..." :valid-to "..."}` on a `transact` call. A fact with `valid-from "2026-01-01"` and `valid-to "2026-02-28"` is asserted to have been true from January 1 through February 28, regardless of which transaction recorded it or when. `:valid-at "date"` filters the database to show only facts whose valid window covers that date, giving you a consistent view of the world as it was on that day.
+Transaction time records when the database recorded a fact; query it with `:as-of`. Valid time records when you say the fact applied. Supply it with `{:valid-from "..." :valid-to "..."}` on a `transact` call. For example, `valid-from "2026-01-01"` and `valid-to "2026-02-28"` describe the recorded validity window independently of the transaction that wrote it. `:valid-at "date"` selects facts whose recorded validity window includes the requested date.
 
 ---
 
@@ -52,7 +52,7 @@ After tx 10, the database has two sale-price facts for `:laptop-pro`: one coveri
           [[:laptop-pro :product/sale-price 1049]])
 ```
 
-The corrected fact has a new `tx_count` (12) but the same `valid-from`/`valid-to` as the erroneous entry. This is the canonical pattern for retroactively fixing a recording error: retract the wrong fact, then assert the right one with the original valid window. The transaction record is immutable — tx 9 and tx 11 remain in the history forever — but the *current* view of the world now reflects the correct $1,049 price.
+Transaction 12 asserts the corrected price using the same `valid-from` and `valid-to` as the original entry. To correct the price retroactively, retract the wrong value and assert the right one for the original validity window. Transactions 9 and 11 remain in the history. A current query for that validity window returns $1,049.
 
 ---
 

@@ -16,7 +16,7 @@ Ben orders a LaptopPro 15 at $1,299. Two days later the price drops to $1,259. H
 
 ## How Minigraf tracks transaction time
 
-Every `transact` or `retract` command increments an internal counter called `tx_count` by 1. This counter is monotonic and auto-managed — you never set it manually. When you write `:as-of 6`, Minigraf filters the database to show only facts that were net-asserted after tx 1 through tx 6, ignoring anything that happened in tx 7 and later. This lets you reconstruct exactly what the database knew at any past moment without storing snapshots.
+In this tutorial, each `transact` or `retract` advances the transaction counter, `tx_count`, by one. Minigraf sets that counter. A query with `:as-of 6` reads the state after transaction 6, including any retractions through that transaction, and ignores later writes. You do not need to store separate snapshots.
 
 **Cumulative state at the start of this section:** tx_count = 5
 (tx 1: categories, tx 2: products, tx 3: customers, tx 4: Alice's order, tx 5: Alice's USB cable retract)
@@ -147,7 +147,7 @@ Even without `:as-of`, the value Ben locked in at order time is always accessibl
 1299
 ```
 
-`:order-item/price-at-purchase` was recorded at tx 6 and never touched again. It is immune to product price changes regardless of how the query is written. `:as-of` answers "what did the database know at tx N?" — `:price-at-purchase` answers "what did we explicitly record in the data model?" Both are valid approaches; use `:price-at-purchase` when the snapshot is a business fact that must survive independently, and `:as-of` when you want to replay history without modifying your schema.
+The order stores `:order-item/price-at-purchase` at transaction 6. Changing the product price later does not change this order field. Store the price on the order when it must stand on its own. Use `:as-of` to query the database at checkout without changing the data model.
 
 ---
 
