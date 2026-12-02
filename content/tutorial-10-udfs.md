@@ -12,7 +12,7 @@ order: 10
 
 Corestore needs two domain-specific computations that no built-in function covers. The promotions team wants to filter promo codes by a Corestore-specific validity rule: a valid code must start with `"CORESTORE-"` and be at least 15 characters long. The operations team wants a per-customer delivery score — the fraction of orders delivered on time — computed as a single float.
 
-Both requirements can be met by registering **user-defined functions** (UDFs) via the Rust API, then using them in ordinary Datalog queries. UDFs integrate seamlessly with the rest of the query language: predicate UDFs appear in `:where` filter expressions, and aggregate UDFs appear in `:find` exactly like built-in aggregates.
+Register user-defined functions (UDFs) through the Rust API. Use predicate UDFs in `:where` filter expressions and aggregate UDFs in `:find`, in the same position as built-in aggregates.
 
 UDFs cannot be registered from the REPL; they are a library API feature. The complete runnable example for this section is at `examples/tutorial_udfs.rs`.
 

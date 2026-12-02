@@ -12,7 +12,7 @@ order: 11
 
 Corestore is opening its platform to third-party sellers. In every prior section the store was the only seller, so orders had no seller attribute. Now that multiple sellers can fulfil orders, the data model needs a **seller entity** with its own attributes (name, SLA commitment), and orders must carry a `:order/seller` reference.
 
-This final section shows that all the concepts from Sections 1–10 — pattern clauses, rules, bi-temporal queries, negation, expression filters — compose naturally once a second entity type is added to the graph. No new syntax is required; the marketplace is just another relationship in the EAV store.
+Add sellers as entities and link orders to them with `:order/seller`. The same patterns, rules, time filters, negation and expressions from Sections 1–10 work with those links. No new syntax is needed.
 
 ---
 
@@ -206,7 +206,7 @@ See [Negation](datalog-reference#negation).
 
 ## Synthesis
 
-The final query combines every major concept from the tutorial series in one expression: cross-entity joins, expression filtering, and item-level detail — all in a single `:find`.
+This query joins sellers, orders, items and products. It filters by the seller's service-level agreement (SLA) and returns details about each matching item.
 
 **Query 5 — Items ordered via high-SLA sellers, with prices:**
 
@@ -232,7 +232,7 @@ The final query combines every major concept from the tutorial series in one exp
 1 result(s) found.
 ```
 
-Starting from the seller SLA filter, the query walks outward through the order to the order item and then to the product entity to retrieve the product name. Every hop is a plain pattern clause — no aggregation or recursion needed for this shape of query. The result confirms that Clara ordered a BudgetBook 14 at price 699 through TechSource (SLA 7 days).
+After filtering by seller SLA, the query follows one link per pattern: seller to order, order to item, then item to product. It needs neither an aggregate nor a recursive rule. The result shows Clara's BudgetBook 14 order from TechSource, at price 699 and an SLA of 7 days.
 
 See [Pattern clauses](datalog-reference#where-clauses) and [Expression clauses](datalog-reference#arithmetic--predicate-expressions).
 
@@ -242,12 +242,12 @@ See [Pattern clauses](datalog-reference#where-clauses) and [Expression clauses](
 
 | Concept | Meaning |
 |---|---|
-| Seller entity | A first-class entity with its own attributes (`:seller/name`, `:seller/sla-days`). Referenced from orders via `:order/seller`. |
+| Seller entity | A seller has its own attributes, such as `:seller/name` and `:seller/sla-days`. Orders refer to it through `:order/seller`. |
 | Cross-entity join | A `:where` clause that chains pattern clauses across multiple entity types (order → customer → seller → product). No special syntax required. |
 | Rule abstraction | A named rule such as `customer-of-seller` encapsulates repeated join patterns and keeps query bodies readable as the graph grows. |
 | `:as-of` across sellers | Bi-temporal operators apply uniformly to all entity types. Marketplace facts are time-travelable in the same way as any other fact. |
 | `not-join` for absence | `(not-join [?seller] ...)` tests for the absence of a sub-pattern bound to `?seller`. Works identically whether the entity is a seller, customer, or order. |
-| Marketplace pattern | Introduce a seller entity, add `:order/seller` references, and all existing query patterns extend naturally — no schema migration, no DDL. |
+| Marketplace pattern | Add seller entities and `:order/seller` references without a schema migration or DDL. Use the same query syntax for the new links. |
 
 ---
 
