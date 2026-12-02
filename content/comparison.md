@@ -6,19 +6,21 @@ order: 50
 ---
 ## Feature matrix
 
+For parameter APIs, see [XTDB](https://docs.xtdb.com/xtql/tutorials/introducing-xtql.html#parameters-in-sql) and [Cozo](https://github.com/cozodb/cozo/blob/481af058abac9444ea8c9c52c78f096ed4b5bfc4/cozo-core/src/lib.rs#L200-L217). Neo4j documents [an embedded JVM deployment](https://neo4j.com/docs/java-reference/current/java-embedded/setup/). The on-disk database row describes the main database, not every file a running process may use: [Minigraf](architecture#wal-write-ahead-log) and [SQLite](https://www.sqlite.org/wal.html#the_wal_file) can use WAL sidecars.
+
 <!-- @until v3.0.0-alpha -->
 | Feature | Minigraf | XTDB | Cozo | Neo4j | SQLite |
 |---|---|---|---|---|---|
-| **Query Language** | Datalog | Datalog | Datalog | Cypher | SQL |
-| **Single File** | ✅ Yes | ❌ No | ❌ No | ❌ No | ✅ Yes |
+| **Query language** | Datalog | SQL and XTQL (2.x); Datalog (1.x) | Datalog | Cypher | SQL |
+| **On-disk database** | `.graph` file | Storage and transaction log depend on deployment | SQLite file or RocksDB directory, depending on backend | Database directory | SQLite file |
 | **Bi-temporal** | ✅ Yes | ✅ Yes | ⚠️ Time travel | ❌ No | ❌ No |
-| **Embedded** | ✅ Yes | ✅ Yes | ✅ Yes | ❌ No | ✅ Yes |
-| **Graph Native** | ✅ Yes | ✅ Yes | ✅ Yes | ✅ Yes | ❌ No |
+| **In-process option** | Yes | [JVM node](https://docs.xtdb.com/drivers/clojure.html) | Yes | Embedded in the JVM | Yes |
+| **Relationships in queries** | Reference facts and recursive Datalog rules | Table joins (2.x); Datalog joins (1.x) | Relations and recursive Datalog rules | Nodes and relationships in Cypher | Joins and recursive CTEs |
 | **Window Functions** | ✅ Yes | ✅ Yes | ✅ Yes | ⚠️ Limited | ✅ Yes |
 | **User-Defined Functions** | ✅ UDF aggregates + predicates (v0.17.0) | ✅ Yes | ✅ Yes | ✅ Yes | ✅ Yes |
-| **Prepared Statements** | ✅ `$slot` temporal bind tokens (v0.18.0) | ⚠️ Limited | ❌ No | ✅ Yes | ✅ Yes |
+| **Query parameters** | `$slot` bindings for temporal values (v0.18.0) | Bind parameters in 2.x | Named script parameters | Cypher parameters | SQL bind parameters |
 | **Rust** | ✅ Yes | ❌ Clojure | ✅ Yes | ❌ Java | ❌ C |
-| **WASM Ready** | ✅ Yes (browser, WASI) | ❌ No | ⚠️ Limited | ❌ No | ✅ Yes |
+| **WebAssembly support** | ✅ Yes (browser, WASI) | ❌ No | ⚠️ Limited | ❌ No | ✅ Yes |
 | **Platform support** | Tier 1: Rust, Python. Tier 2 (experimental): WASM, WASI, Android, iOS, Node.js, Java, C | JVM only | Native, WASM (limited) | JVM only | Native, WASM |
 | **Maturity** | Young (v1.0 in 2026). Known data-integrity issues on v2.x, fixed in v3.0.0 | Mature | Pre-1.0 | Mature | Decades of production use |
 
@@ -27,18 +29,18 @@ Minigraf's bindings are split into [support tiers](https://github.com/project-mi
 <!-- @since v3.0.0-alpha -->
 | Feature | Minigraf | XTDB | Cozo | Neo4j | SQLite |
 |---|---|---|---|---|---|
-| **Query Language** | Datalog | Datalog | Datalog | Cypher | SQL |
-| **Single File** | ✅ Yes | ❌ No | ❌ No | ❌ No | ✅ Yes |
+| **Query language** | Datalog | SQL and XTQL (2.x); Datalog (1.x) | Datalog | Cypher | SQL |
+| **On-disk database** | `.graph` file | Storage and transaction log depend on deployment | SQLite file or RocksDB directory, depending on backend | Database directory | SQLite file |
 | **Bi-temporal** | ✅ Yes | ✅ Yes | ⚠️ Time travel | ❌ No | ❌ No |
-| **Embedded** | ✅ Yes | ✅ Yes | ✅ Yes | ❌ No | ✅ Yes |
-| **Graph Native** | ✅ Yes | ✅ Yes | ✅ Yes | ✅ Yes | ❌ No |
+| **In-process option** | Yes | [JVM node](https://docs.xtdb.com/drivers/clojure.html) | Yes | Embedded in the JVM | Yes |
+| **Relationships in queries** | Reference facts and recursive Datalog rules | Table joins (2.x); Datalog joins (1.x) | Relations and recursive Datalog rules | Nodes and relationships in Cypher | Joins and recursive CTEs |
 | **Window Functions** | ✅ Yes; `lag`/`lead` (v3.0.0) | ✅ Yes | ✅ Yes | ⚠️ Limited | ✅ Yes |
 | **User-Defined Functions** | ✅ UDF aggregates + predicates (v0.17.0) | ✅ Yes | ✅ Yes | ✅ Yes | ✅ Yes |
-| **Prepared Statements** | ✅ `$slot` temporal bind tokens (v0.18.0) | ⚠️ Limited | ❌ No | ✅ Yes | ✅ Yes |
+| **Query parameters** | `$slot` bindings for temporal values (v0.18.0) | Bind parameters in 2.x | Named script parameters | Cypher parameters | SQL bind parameters |
 | **Set values** | ✅ `#{...}` values, membership predicates, `collect-set` (v3.0.0) | ✅ Yes | ⚠️ Lists | ⚠️ Lists | ❌ No |
 | **Ordered, bounded results** | ✅ `:order-by`, `:limit`, `:offset`, top-k (v3.0.0) | ✅ Yes | ✅ Yes | ✅ Yes | ✅ Yes |
 | **Rust** | ✅ Yes | ❌ Clojure | ✅ Yes | ❌ Java | ❌ C |
-| **WASM Ready** | ✅ Yes (IndexedDB; OPFS in dedicated workers; WASI) | ❌ No | ⚠️ Limited | ❌ No | ✅ Yes |
+| **WebAssembly support** | ✅ Yes (IndexedDB; OPFS in dedicated workers; WASI) | ❌ No | ⚠️ Limited | ❌ No | ✅ Yes |
 | **Platform support** | Tier 1: Rust, Python, browser WASM (OPFS backend starts at Tier 2). Tier 2 (experimental): WASI, Android, iOS, Node.js, Java, C | JVM only | Native, WASM (limited) | JVM only | Native, WASM |
 | **Maturity** | Young (v1.0 in 2026); v3.0.0 brings file format v8 and data-integrity fixes | Mature | Pre-1.0 | Mature | Decades of production use |
 
@@ -61,11 +63,7 @@ Minigraf window aggregates also support bounded `:rows N preceding` frames, incl
 
 ## XTDB (formerly Crux)
 
-- ✅ **Minigraf**: Single `.graph` file, simpler scope, Rust, WASM target
-- ✅ **XTDB**: More mature, production-ready, battle-tested bi-temporal Datalog
-- ❌ **XTDB**: Clojure + JVM, multi-file storage (directories), client-server in typical deployments
-
-XTDB is the primary inspiration for Minigraf's temporal model. If you need production-grade bi-temporal Datalog today and a JVM is acceptable, XTDB is the better choice. Minigraf aims to be the single-file, embedded, Rust alternative.
+Minigraf runs in the application. A native file-backed database stores the graph in a `.graph` file. XTDB runs on the JVM and tracks valid time and system time (called transaction time in XTDB 1.x). XTDB 1.x used Datalog and inspired Minigraf's temporal model; [XTDB 2.x uses SQL and XTQL](https://docs.xtdb.com/concepts/key-concepts.html).
 
 **Try it:** [See bi-temporal Datalog in your browser — no install needed →](https://minigraf-playground.vercel.app/)
 
@@ -73,11 +71,7 @@ XTDB is the primary inspiration for Minigraf's temporal model. If you need produ
 
 ## Cozo
 
-- ✅ **Minigraf**: Single file, bi-temporal first-class, WAL crash safety
-- ✅ **Cozo**: More features (vector search, graph algorithms, time travel via historical mode), active development
-- ❌ **Cozo**: Multi-file storage (RocksDB/Sled backends), no true bi-temporal model (historical mode is append-only, not full bi-temporal)
-
-Cozo is the closest Rust competitor. The key differentiators: Minigraf has a proper bi-temporal model (independent transaction time and valid time); Cozo's "historical" mode is closer to append-only event sourcing. Minigraf is single-file; Cozo requires a directory.
+Minigraf tracks transaction time and valid time separately. [Cozo's time travel](https://docs.cozodb.org/en/latest/timetravel.html) uses a `Validity` key with a timestamp and an assertion or retraction flag. Cozo offers [vector search](https://docs.cozodb.org/en/latest/vector.html) and, when built with the graph algorithms feature, [graph algorithms](https://docs.cozodb.org/en/latest/algorithms.html). Its [storage backends](https://docs.cozodb.org/en/latest/stored.html) include SQLite and RocksDB, so the on-disk layout depends on the backend.
 
 **Try it:** [See bi-temporal Datalog in your browser — no install needed →](https://minigraf-playground.vercel.app/)
 
@@ -85,11 +79,7 @@ Cozo is the closest Rust competitor. The key differentiators: Minigraf has a pro
 
 ## Datomic
 
-- ✅ **Minigraf**: Single file, embedded, open source, Rust
-- ✅ **Datomic**: Production-proven since 2012, the canonical Datalog temporal database, excellent tooling
-- ❌ **Datomic**: Client-server, Clojure + JVM, proprietary licence (free tier limited), multi-node storage
-
-Datomic is the other major inspiration alongside XTDB. Minigraf borrows the EAV model, the four covering indexes (EAVT/AEVT/AVET/VAET), and the temporal query semantics. The positioning is complementary: Minigraf is for embedded use cases where Datomic cannot go.
+Minigraf borrows Datomic's EAV model, covering indexes and temporal query semantics. A native file-backed Minigraf database stores its data in a `.graph` file. In [a persistent Datomic Pro deployment](https://docs.datomic.com/operation/deployment.html), the Peer library can run in the application, but the deployment also uses a transactor and a storage service.
 
 Minigraf returns repeated projected rows by default; Datomic's `:find` has set
 semantics. See [repeated result rows](datalog-reference#repeated-result-rows).
@@ -105,11 +95,7 @@ repeated final tuples while preserving the bag default.
 
 ## GraphLite
 
-- ✅ **Minigraf**: Datalog (recursive rules), bi-temporal, WAL crash safety
-- ✅ **GraphLite**: Full GQL (ISO graph query language) spec compliance, more mature
-- ❌ **GraphLite**: Multi-file storage (Sled directories), no bi-temporal support
-
-If you need GQL compliance rather than Datalog, GraphLite is the better choice.
+[GraphLite](https://github.com/GraphLite-AI/GraphLite#features) is an embedded Rust database that uses GQL for graph pattern matching. Minigraf uses Datalog with recursive rules and tracks both valid and transaction time.
 
 **Try it:** [See bi-temporal Datalog in your browser — no install needed →](https://minigraf-playground.vercel.app/)
 
@@ -117,11 +103,7 @@ If you need GQL compliance rather than Datalog, GraphLite is the better choice.
 
 ## petgraph
 
-- ✅ **Minigraf**: Persistent database with Datalog queries, bi-temporal time travel, ACID transactions
-- ✅ **petgraph**: Dominant Rust graph *algorithms* library — BFS, DFS, Dijkstra, topological sort, strongly-connected components; fast, well-maintained
-- ❌ **petgraph**: In-memory only, no persistence, no query language, no time travel
-
-**These are not competing tools.** petgraph is the right choice when you need graph algorithms over an in-memory structure. Minigraf is the right choice when you need a persistent, queryable, time-aware graph store. They can be used together: load a subgraph from Minigraf into petgraph for algorithm execution, write results back.
+Use [petgraph](https://docs.rs/petgraph/latest/petgraph/algo/index.html) for algorithms such as Dijkstra or topological sorting on an in-memory graph. Use Minigraf to store a graph and query its history. An application can load a subgraph into petgraph, run an algorithm, and write the results back to Minigraf.
 
 **Try it:** [See bi-temporal Datalog in your browser — no install needed →](https://minigraf-playground.vercel.app/)
 
@@ -129,9 +111,7 @@ If you need GQL compliance rather than Datalog, GraphLite is the better choice.
 
 ## IndraDB
 
-- ✅ **Minigraf**: Single `.graph` file, bi-temporal first-class, Datalog queries, WAL crash recovery
-- ✅ **IndraDB**: Rust embedded graph database with pluggable backends (in-memory, RocksDB), property graph model, more mature
-- ❌ **IndraDB**: No bi-temporal support; RocksDB backend is multi-file; property graph model (not EAV/Datalog)
+[IndraDB](https://github.com/indradb/indradb) stores vertices and edges with properties and offers in-memory and RocksDB backends. Minigraf represents data as entity, attribute and value facts and queries their valid and transaction times in Datalog.
 
 **Try it:** [See bi-temporal Datalog in your browser — no install needed →](https://minigraf-playground.vercel.app/)
 
@@ -139,11 +119,7 @@ If you need GQL compliance rather than Datalog, GraphLite is the better choice.
 
 ## SurrealDB
 
-- ✅ **Minigraf**: Embedded library, single file, zero configuration, bi-temporal, ~1.2MB binary budget
-- ✅ **SurrealDB**: Multi-model database (graph, document, relational), distributed, mature, large ecosystem, SurrealQL
-- ❌ **SurrealDB**: Client-server oriented, no single-file option, no bi-temporal model
-
-**Not competing tools.** SurrealDB targets teams that need a full-featured distributed database with a rich query language. Minigraf targets developers who want to embed a lightweight bi-temporal graph store directly in their application — no server, no configuration, one file.
+SurrealDB supports graph, document and relational queries in SurrealQL. It can run as a server or [inside a Rust application](https://surrealdb.com/docs/reference/rust). With versioned SurrealKV, [`SELECT … VERSION`](https://surrealdb.com/docs/reference/query-language/statements/select#the-version-clause) can retrieve a record at an earlier write time. Minigraf tracks that recording time separately from the time the fact is valid, and runs in the application.
 
 **Try it:** [See bi-temporal Datalog in your browser — no install needed →](https://minigraf-playground.vercel.app/)
 
@@ -157,9 +133,9 @@ These are frequently confused with temporal databases. They are different catego
 |---|---|---|
 | **Primary question** | "What was the state of entity X at time T?" | "What was the reading of metric M during window [T1, T2]?" |
 | **Data unit** | Version-controlled entity history (like Git commits) | High-frequency measurement or event stream |
-| **Time model** | Bi-temporal: valid time + transaction time, per entity | Append-only log, optimised for recency |
+| **Time model** | Valid time and transaction time on facts | Timestamps on measurements; update rules vary by database |
 | **Query style** | Datalog time-travel across linked entity histories | Aggregation, downsampling, windowed statistics |
-| **Strengths** | Referential integrity across history, audit trails, point-in-time snapshots | Fire-hose ingestion, alerting, dashboards, metric rollups |
+| **Common uses** | Point-in-time queries over linked facts, including earlier recorded versions | Metric rollups, dashboards and alerts |
 | **Not suited for** | High-frequency sensor/metric ingestion | Entity history, time travel, graph traversal |
 
 Use Minigraf when you need to ask *"what did my data look like at a point in the past?"* across linked entities — agent beliefs, audit records, knowledge graphs, correction histories. Use InfluxDB or Prometheus when you need to ingest thousands of IoT readings per second and visualise trends or set alerts.
@@ -170,13 +146,7 @@ Use Minigraf when you need to ask *"what did my data look like at a point in the
 
 ## DuckDB
 
-- ✅ **Minigraf**: Bi-temporal model, Datalog with recursive rules, graph-native EAV, single `.graph` file, Rust
-- ✅ **DuckDB**: Extremely fast analytical SQL (OLAP-optimised columnar storage), excellent ecosystem (Python/R/Node.js/Rust bindings), WASM build, production-ready (v1.0 released 2024)
-- ❌ **DuckDB**: No graph model, no bi-temporal support, SQL only, C++ (not Rust)
-
-DuckDB is an embedded, single-file OLAP database designed for analytical workloads — column scans, aggregations, window functions, and data-frame processing at high speed. Minigraf's strength is the opposite end of the spectrum: low-latency traversal and time-travel over connected, version-controlled entity graphs.
-
-**Complementary, not competing.** A realistic combination: store agent beliefs or domain entities in Minigraf (temporal knowledge graph), periodically snapshot query results into DuckDB for aggregation and reporting. Each tool does what it does best.
+DuckDB runs analytical SQL over columnar data. Its [DuckPGQ community extension](https://duckdb.org/community_extensions/extensions/duckpgq) adds graph queries over relational data. Minigraf uses Datalog to follow references and query their history. For reporting, export the results of a Minigraf snapshot query into DuckDB and aggregate them there.
 
 **Try it:** [See bi-temporal Datalog in your browser — no install needed →](https://minigraf-playground.vercel.app/)
 
@@ -184,4 +154,4 @@ DuckDB is an embedded, single-file OLAP database designed for analytical workloa
 
 ## Summary
 
-**Minigraf's unique position**: single-file + embedded + bi-temporal + Datalog + Rust. No other database offers this exact combination. The closest in spirit is XTDB (bi-temporal Datalog) and SQLite (single-file embedded), and Minigraf is explicitly designed to occupy the intersection.
+Minigraf runs in-process and queries valid and transaction time in Datalog. Its native file-backed database uses a `.graph` file. Its temporal model draws on XTDB; its deployment resembles SQLite's.
