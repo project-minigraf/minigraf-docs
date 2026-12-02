@@ -756,7 +756,7 @@ All variables in a `not` body must be bound by outer clauses (safety / range-res
 
 ### `not-join` — existentially-quantified negation
 
-Exclude outer bindings when there *exists* some assignment to inner-only variables that satisfies the body. Only the explicitly listed `join_vars` are shared from the outer binding; all other body variables are fresh/unbound.
+Exclude the outer row if the body matches for any assignment to its local variables. The body receives only the explicitly listed `join_vars` from the outer row. Other body variables start unbound.
 
 ```datalog
 ;; Exclude ?e if there exists any ?tag such that (?e :has-tag ?tag) and (?tag :is-bad true)
@@ -782,7 +782,7 @@ Exclude outer bindings when there *exists* some assignment to inner-only variabl
                  [?d :status :rejected])])
 ```
 
-**Contrast with `not`**: `not` requires all body variables to be pre-bound by outer clauses. `not-join` allows inner variables (`?tag`, `?d` above) that are fresh — not mentioned in `join_vars` — to be existentially quantified.
+**Contrast with `not`**: `not` requires all body variables to be pre-bound by outer clauses. `not-join` can use local variables such as `?tag` and `?d` without listing them in `join_vars` or binding them in the outer query.
 
 **Safety constraint**: every variable in `join_vars` must be bound by an outer clause — enforced at parse time. Nesting `not-join` inside `not` or another `not-join` is rejected.
 
@@ -854,7 +854,11 @@ Each branch (or a single clause) may contain any `WhereClause`: `Pattern`, `Rule
 <!-- @since v3.0.0-alpha -->
 ### How branches meet the outer row
 
-An `or` and an `or-join` run after every other clause of their clause list except the `not`s that need what they bind, in text order. For each outer row, a branch takes from it every variable the branch names (`or`) or its join variables (`or-join`), and compares them with the facts it matches as joins compare them (see [Join rules](#join-rules)): floats by IEEE `==`, and a keyword equals a ref to the entity it names. The outer row's value is the one kept. A branch that does not name a variable constrains nothing about it: `(or-join [?e] [?x :a 1] [?e :b 2])` keeps every outer row when some entity has `:a 1`. The rows an `or` / `or-join` returns are distinct: two rows with equal values in every variable bound so far are one row (`0.0` equals `-0.0`; a keyword never equals a ref).
+Within a clause list, Minigraf sets aside `or`, `or-join` and any `not` that needs variables bound by an `or` or `or-join`. It runs the other clauses first, then runs `or` and `or-join` in written order. The deferred `not` clauses run afterward.
+
+For each outer row, a branch takes from it every variable the branch names (`or`) or its join variables (`or-join`), and compares them with the facts it matches as joins compare them (see [Join rules](#join-rules)): floats by IEEE `==`, and a keyword equals a ref to the entity it names. The outer row's value is the one kept. A branch that does not name a variable constrains nothing about it: `(or-join [?e] [?x :a 1] [?e :b 2])` keeps every outer row when some entity has `:a 1`.
+
+Both `or` and `or-join` return distinct rows. They keep one row when the values of all variables bound so far are equal. For this check, `0.0` and `-0.0` are equal, but a keyword never equals a ref, even when they match in a join.
 
 Inside a branch, clauses run in the order they do in a `:where`, so a `not` or nested `or` in a branch sees a variable an expression of the branch binds. Over `[:x :n 1] [:y :n 2] [:z :n 5]`, `[:find ?e :where [?e :n ?v] (or-join [?e ?v] (and [(+ ?v 1) ?w] (not [?f :n ?w])) [?e :n 5])]` returns `:y` and `:z`. Before v3.0.0 a branch ran its `not`s before its expressions, so that `not` saw `?w` unbound, matched any fact, and the query returned `:z` only ([#551](https://github.com/project-minigraf/minigraf/issues/551)).
 <!-- @end -->

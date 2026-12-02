@@ -81,7 +81,7 @@ where the native API is required; all other recipes use the Datalog REPL syntax.
 
 ### Recipe 3 — High-frequency belief queries with prepared statements
 
-**Problem:** Run the same query shape thousands of times per session with different entity IDs and tx snapshots without re-parsing each time.
+**Problem:** Run the same query thousands of times per session with different entity IDs and transaction snapshots, without parsing it again each time.
 
 ```rust
 use minigraf::{OpenOptions, BindValue};
