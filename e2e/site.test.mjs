@@ -113,18 +113,7 @@ test("prerelease version times preserve milliseconds and reject unsupported suff
 test("switching to a prerelease labels it and browser history restores it in place", async () => {
   const { page, context, errors } = await openPage("latest/home/");
   await indexReady(page);
-  await page.evaluate(async () => {
-    const { readyDb } = await import("./../../assets/docs.js");
-    await readyDb().execute(`(transact [
-      [:test-alpha :version/tag "v3.0.0-alpha"]
-      [:test-alpha :version/line "3.0"]
-      [:test-alpha :version/date "2026-12-01"]
-      [:test-alpha :version/released true]])`);
-    const link = document.createElement("a");
-    link.href = "../../v3.0.0-alpha/home/";
-    link.dataset.version = "v3.0.0-alpha";
-    link.textContent = "v3.0.0-alpha (prerelease)";
-    document.querySelector(".picker-menu").append(link);
+  await page.evaluate(() => {
     window.__noReload = true;
   });
   const pick = async (tag) => {

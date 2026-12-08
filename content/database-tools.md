@@ -3,7 +3,7 @@ title: Reading, checking and copying databases
 nav: Database tools
 section: Reference
 order: 25
-since: v3.0.0
+since: v3.0.0-alpha
 ---
 Rust APIs for tools that work on a whole database: backups, inspectors, integrity checks and offline migrations. See each binding's documentation for the tools it provides and what they are called. For when to use them (backup and restore procedures, crash recovery, and what each storage error asks you to do), see [Durability and Recovery](durability).
 
