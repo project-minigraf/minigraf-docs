@@ -5,7 +5,7 @@ section: Start
 order: 5
 since: v3.0.0-alpha
 ---
-This checklist covers upgrading from v2.0.12 to v3.0.0-alpha: format v8, changes to query results, and changes to application code. It follows the alpha release notes in the [changelog](changelog). [What changed](site:diff/?from=v2.0.12&to=v3.0.0) compares v2.0.12 with the v3 development preview.
+This checklist covers upgrading from v2.0.12 to v3.0.0-alpha: format v8, changes to query results, and changes to application code. It follows the alpha release notes in the [changelog](changelog#v300-alpha--2026-12-08). [What changed](site:diff/?from=v2.0.12&to=v3.0.0) compares v2.0.12 with the v3 development preview.
 
 v2.x gets all bug fixes, with no new features, until 12 months after v3.0.0 final. The alpha does not start that clock. An alpha bug is fixed in the next prerelease; there is no separate alpha patch line. `/latest/` continues to show stable v2 documentation until v3.0.0 final.
 
