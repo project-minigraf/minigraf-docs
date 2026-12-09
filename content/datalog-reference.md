@@ -805,7 +805,7 @@ Negation uses stratified evaluation (Datalog^¬). The rule dependency graph is a
 
 - Rules with `not` / `not-join` bodies referencing a predicate `p` create a *negative dependency* on `p`.
 - If a negative cycle is detected (e.g. rule A negates rule B and rule B negates rule A), `register_rule` returns an error and the rule is not added.
-- Non-recursive negation is always safe.
+- A `not-join` can call a recursive rule when there is no negative cycle. For example, a query can exclude a manager by looking for a closer shared manager in the full `ancestor` relation. See [Graph traversal, Recipe 5](cookbook-graph-traversal#recipe-5--common-ancestors-of-two-nodes).
 <!-- @since v2.0.8 -->
 - A rule that calls a rule with `not`, `not-join`, `or` or `or-join` is evaluated in a later stratum than the rule it calls, so it sees all of that rule's rows. Before v2.0.8 the caller could run first and return too few rows (#628). Recursion through such a rule, where the called rule calls back, is repeated until it derives nothing new; before v2.0.8 it stopped after one step and returned too few rows (#633).
 <!-- @end -->

@@ -1252,3 +1252,153 @@ Formal verifiers such as Verus, Creusot, Kani and Dafny prove properties of code
 **How to feed it.** No verifier needs to change. An adapter reads the verifier's machine-readable output after each CI run and writes facts. Keep large blobs, such as the obligation formulas, out of the graph: store them as files and reference them by hash.
 
 **Limits.** The solver does not use Minigraf. The database only stores its results. Use a key-value store for a proof cache and a time-series database for high-volume timing data. An importer can also read other machine-readable CI results. For agent-generated proofs, record failed attempts and their counterexamples so reviewers can see what changed.
+
+## Access control
+
+A maintainer can read a file through a role, a group that owns its parent folder, or an exception on the file itself. An authorization service can store those relationships in Minigraf and use Datalog to decide which grants count.
+
+**Questions it answers**
+
+- Which permissions does Alice inherit from her role?
+- Does a deny on a folder override an explicit allow on a file inside it?
+- Could Alice read the handover file last Tuesday? What did the service believe before someone corrected the grant?
+
+**Why Minigraf fits.** Recursive rules follow role, group and resource hierarchies. Valid time records when a grant applies. Transaction time preserves what the service had recorded when it made a decision. For an audit, keep the version of the policy rules used for that decision too.
+
+### Role-based access control (RBAC)
+
+Assign users to roles and permissions to roles. A role inherits every permission of its parent roles. Both rule bodies derive a permission from a positive fact.
+
+```datalog
+;; Transaction 1
+(transact [[:alice :user/role :maintainer]
+           [:maintainer :role/inherits :editor]
+           [:editor :role/inherits :viewer]
+           [:editor :role/grants "write"]
+           [:viewer :role/grants "read"]])
+
+(rule [(permits ?role ?perm) [?role :role/grants ?perm]])
+(rule [(permits ?role ?perm) [?role :role/inherits ?parent] (permits ?parent ?perm)])
+
+(query [:find ?perm :where [:alice :user/role ?role] (permits ?role ?perm)])
+;; => "read", "write"
+```
+
+### Cascading group permissions
+
+Put each grant on a resource and name its *principal*, the user or group receiving it. Alice belongs to the team, the team belongs to staff, and staff can read the root. A read on the file therefore succeeds through two group links and two resource links.
+
+```datalog
+;; Transaction 2
+(transact {:valid-from "2026-07-01"}
+          [[:alice :user/name "Alice"] [:alice :in-group :team] [:team :in-group :staff]
+           [:root :node/name "root"]
+           [:folder :node/name "folder"] [:folder :parent :root]
+           [:file :node/name "file"] [:file :parent :folder]
+           [:handover :node/name "handover"]
+           [:root-allow :ace/principal :staff] [:root-allow :ace/resource :root]
+           [:root-allow :ace/permission "read"] [:root-allow :ace/effect "allow"]])
+
+(rule [(within ?r ?r) [?r :node/name _]])
+(rule [(within ?r ?a) [?r :parent ?p] (within ?p ?a)])
+(rule [(member ?u ?g) [?u :in-group ?g]])
+(rule [(member ?u ?g) [?u :in-group ?p] (member ?p ?g)])
+
+(rule [(principal ?u ?u) [?u :user/name _]])
+(rule [(principal ?u ?p) (member ?u ?p)])
+(rule [(read-allow ?p ?a) [?e :ace/principal ?p] [?e :ace/resource ?a]
+                          [?e :ace/permission "read"] [?e :ace/effect "allow"]])
+(rule [(granted-read ?u ?r) (principal ?u ?p) (within ?r ?a) (read-allow ?p ?a)])
+
+(query [:find ?name :where [?u :user/name "Alice"] (granted-read ?u ?r) [?r :node/name ?name]])
+;; => "root", "folder", "file"
+```
+
+The first `within` body includes the resource itself. The two `principal` bodies match Alice herself or any of her groups. Using that helper inside a later `not-join` lets a deny match either kind of principal without putting an `or` in the negation.
+
+### Expiry, audit and corrections
+
+The handover file sits outside the root tree. Give Alice a direct grant that expires on July 10. The end of a valid-time window is exclusive, so the check stops succeeding at that boundary without a cleanup job.
+
+```datalog
+;; Transaction 3
+(transact {:valid-from "2026-07-01" :valid-to "2026-07-10"}
+          [[:temp :ace/principal :alice] [:temp :ace/resource :handover]
+           [:temp :ace/permission "read"] [:temp :ace/effect "allow"]])
+
+(query [:find ?name :valid-at "2026-07-10"
+        :where (granted-read :alice :handover) [:handover :node/name ?name]])
+;; => no results
+```
+
+Later the service learns that the grant should have ended on July 7. Correct the window on its permission fact. The other three fields identify the entry, but it takes all four fields to grant a read.
+
+```datalog
+;; Transactions 4 and 5
+(retract [[:temp :ace/permission "read"]])
+(transact {:valid-from "2026-07-01" :valid-to "2026-07-07"}
+          [[:temp :ace/permission "read"]])
+
+;; Could Alice read it on Tuesday, July 7, according to transaction 3?
+(query [:find ?name :as-of 3 :valid-at "2026-07-07"
+        :where (granted-read :alice :handover) [:handover :node/name ?name]])
+;; => "handover"
+
+;; Same date, after the correction
+(query [:find ?name :valid-at "2026-07-07"
+        :where (granted-read :alice :handover) [:handover :node/name ?name]])
+;; => no results
+```
+
+### Access control lists (ACLs)
+
+Each access control entry (ACE) above already has a principal, resource, permission and effect. Add a group deny on the folder, an individual allow on that same folder, and an individual allow on the file. The service now needs a precedence policy.
+
+```datalog
+(transact [[:group-deny :ace/principal :staff] [:group-deny :ace/resource :folder]
+           [:group-deny :ace/permission "read"] [:group-deny :ace/effect "deny"]
+           [:folder-allow :ace/principal :alice] [:folder-allow :ace/resource :folder]
+           [:folder-allow :ace/permission "read"] [:folder-allow :ace/effect "allow"]
+           [:file-allow :ace/principal :alice] [:file-allow :ace/resource :file]
+           [:file-allow :ace/permission "read"] [:file-allow :ace/effect "allow"]])
+
+(rule [(read-deny ?p ?d) [?e :ace/principal ?p] [?e :ace/resource ?d]
+                         [?e :ace/permission "read"] [?e :ace/effect "deny"]])
+```
+
+**Deny overrides.** Start with a matching allow. Discard the resource if *any* applicable principal has a read deny on the resource or an ancestor. Alice's personal allow on the file loses to the staff deny on the folder.
+
+```datalog
+(query [:find ?name
+        :where [?u :user/name "Alice"] [?r :node/name ?name]
+               (granted-read ?u ?r)
+               (not-join [?u ?r] (within ?r ?d) (principal ?u ?p) (read-deny ?p ?d))])
+;; => "root"
+```
+
+**Nearest entry wins.** Keep an allow at `?a` if there is no matching deny between the requested resource and `?a`, inclusive. In a tree, the two `within` calls locate that segment without counting levels. The folder still loses its tie, but the file's own allow is closer than the folder deny.
+
+```datalog
+(query [:find ?name
+        :where [?u :user/name "Alice"] [?r :node/name ?name]
+               (within ?r ?a) (principal ?u ?p) (read-allow ?p ?a)
+               (not-join [?u ?r ?a]
+                 (within ?r ?d) (within ?d ?a)
+                 (principal ?u ?other) (read-deny ?other ?d))])
+;; => "root", "file"
+```
+
+**Break inheritance.** A flag on the folder can also stop its subtree from inheriting entries above it. Use this version of `within` for every ancestry check in the chosen policy, including the deny checks. The base case keeps entries on the boundary itself. The recursive step checks the flag before following the parent edge.
+
+```datalog
+(transact [[:folder :break-inheritance true]])
+(rule [(scoped-within ?r ?r) [?r :node/name _]])
+(rule [(scoped-within ?r ?a) [?r :parent ?p] (not [?r :break-inheritance true])
+                             (scoped-within ?p ?a)])
+
+;; Which nodes can supply entries for the file now?
+(query [:find ?name :where [?r :node/name "file"] (scoped-within ?r ?a) [?a :node/name ?name]])
+;; => "file", "folder"
+```
+
+**Limits.** Minigraf stores policy facts. The application defines the rules, runs a check on each request and enforces the answer. It has no built-in authorization check API like SpiceDB or OpenFGA. Measure check latency with realistic tree depths and nested group sizes before putting it on a hot path. Each database file supports one writer, so give one authorization service ownership of the `.graph` file.
