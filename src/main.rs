@@ -68,8 +68,8 @@ fn main() {
     }
 }
 
-fn hash(html: &str) -> String {
-    Sha256::digest(html.as_bytes())[..8]
+fn hash(bytes: &[u8]) -> String {
+    Sha256::digest(bytes)[..8]
         .iter()
         .map(|b| format!("{b:02x}"))
         .collect()
@@ -164,7 +164,7 @@ fn load_sources(cfg: &Config, releases: &[Release], args: &Args) -> Result<Sourc
                 &LinkMode::Authored,
             )
             .with_context(|| format!("content/{}.md, fragment {order}", page.slug))?;
-            let h = hash(&r.html);
+            let h = hash(r.html.as_bytes());
             frags.push(FragFacts {
                 order: order as i64,
                 blob: h.clone(),
@@ -188,8 +188,15 @@ fn load_sources(cfg: &Config, releases: &[Release], args: &Args) -> Result<Sourc
     let blob_base = format!("{}/blob/main/", cfg.site.repo_url.trim_end_matches('/'));
     let mut lenient = HashSet::new();
     for entry in &cfg.snapshots {
-        let frags = snapshot::build(entry, releases, &args.source_repo, &blob_base, &slugs, hash)
-            .with_context(|| format!("snapshot page {}", entry.slug))?;
+        let frags = snapshot::build(
+            entry,
+            releases,
+            &args.source_repo,
+            &blob_base,
+            &slugs,
+            |html| hash(html.as_bytes()),
+        )
+        .with_context(|| format!("snapshot page {}", entry.slug))?;
         let mut facts = Vec::new();
         for f in frags {
             facts.push(FragFacts {
@@ -248,6 +255,7 @@ fn build(args: &Args) -> Result<()> {
     }
     graph.write_build_id(&build_id)?;
     graph.checkpoint()?;
+    let graph_revision = hash(&fs::read(args.out.join("docs.graph"))?);
     let search_name = format!("search-{build_id}.graph");
     let search_path = args.out.join(&search_name);
     search_index.write(&search_path, &build_id)?;
@@ -311,6 +319,7 @@ fn build(args: &Args) -> Result<()> {
                     dir,
                     pages_by_tag: &nav_by_tag,
                     canonical: Some(canonical.clone()),
+                    graph_revision: &graph_revision,
                 };
                 let html = site::doc_page(&ctx, nav, e, &frags_by_slug[&e.slug], &blob_html);
                 write(&args.out.join(dir).join(&e.slug).join("index.html"), html)?;
@@ -345,6 +354,7 @@ fn build(args: &Args) -> Result<()> {
         dir: "latest",
         pages_by_tag: &nav_by_tag,
         canonical: None,
+        graph_revision: &graph_revision,
     };
     let latest_nav = &nav_by_tag[&latest.tag];
     write(

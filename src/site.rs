@@ -19,6 +19,7 @@ pub struct PageCtx<'a> {
     /// Slugs present in each version (by tag), for the version picker.
     pub pages_by_tag: &'a HashMap<String, Vec<NavEntry>>,
     pub canonical: Option<String>,
+    pub graph_revision: &'a str,
 }
 
 /// Escapes a page title and renders its `code` spans.
@@ -34,7 +35,7 @@ pub fn inline_title(s: &str) -> String {
     out
 }
 
-fn head(ctx: &PageCtx, title: &str, extra: &str) -> String {
+fn head(ctx: &PageCtx, title: &str) -> String {
     let root = ctx.root;
     let canonical = ctx
         .canonical
@@ -49,11 +50,14 @@ fn head(ctx: &PageCtx, title: &str, extra: &str) -> String {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title}</title>
 {canonical}<meta name="docs-root" content="{root}">
+<meta name="graph-revision" content="{revision}">
 <link rel="icon" href="{root}assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="{root}assets/style.css">
 <script>try{{var t=localStorage.getItem("theme");if(t)document.documentElement.dataset.theme=t}}catch(e){{}}</script>
-{extra}</head>
+<script type="module" src="{root}assets/navigation.js"></script>
+</head>
 "#,
+        revision = ctx.graph_revision,
         title = escape(&title.replace('`', "")),
     )
 }
@@ -158,7 +162,7 @@ fn topbar(ctx: &PageCtx, slug: Option<&str>) -> String {
         title = escape(&ctx.site.title),
         dir = escape(ctx.dir),
         picker = version_picker(ctx, slug),
-        search = search_box(root, tag),
+        search = search_box(tag),
         from = escape(&diff_from.tag),
         repo = escape(&ctx.site.repo_url),
     )
@@ -166,15 +170,14 @@ fn topbar(ctx: &PageCtx, slug: Option<&str>) -> String {
 
 /// The search field: a WAI-ARIA combobox over a listbox of results. Hidden until
 /// `assets/search.js` runs, since search needs JavaScript.
-fn search_box(root: &str, tag: &str) -> String {
+fn search_box(tag: &str) -> String {
     format!(
         r#"<div class="search" hidden>
 <button class="search-toggle" type="button" aria-label="Search" aria-expanded="false" aria-controls="search-input"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2" fill="none"/><path d="M20 20l-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
 <input id="search-input" class="search-input" type="search" placeholder="Search" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="search-results" aria-autocomplete="list" aria-label="Search the docs for {tag}">
 <ul id="search-results" class="search-results" role="listbox" aria-label="Search results" hidden></ul>
 <div id="search-status" class="sr-only" role="status"></div>
-</div>
-<script type="module" src="{root}assets/search.js"></script>"#,
+</div>"#,
         tag = escape(tag),
     )
 }
@@ -276,14 +279,7 @@ pub fn doc_page(
     blobs: &HashMap<String, String>,
 ) -> String {
     let title = format!("{} · {} {}", entry.title, ctx.site.title, ctx.release.tag);
-    let mut html = head(
-        ctx,
-        &title,
-        &format!(
-            "<script type=\"module\" src=\"{}assets/app.js\"></script>\n",
-            ctx.root
-        ),
-    );
+    let mut html = head(ctx, &title);
     html.push_str(&body_open(ctx, "doc", &entry.slug));
     html.push_str(&topbar(ctx, Some(&entry.slug)));
     html.push_str("<div class=\"layout\">\n");
@@ -497,14 +493,7 @@ pub fn diff_page(ctx: &PageCtx, nav: &[NavEntry]) -> String {
         .rev()
         .find(|r| r.version < ctx.release.version)
         .unwrap_or(ctx.release);
-    let mut html = head(
-        ctx,
-        &format!("What changed · {}", ctx.site.title),
-        &format!(
-            "<script type=\"module\" src=\"{}assets/diff.js\"></script>\n",
-            ctx.root
-        ),
-    );
+    let mut html = head(ctx, &format!("What changed · {}", ctx.site.title));
     html.push_str(&body_open(ctx, "diff", ""));
     html.push_str(&topbar(ctx, None));
     html.push_str("<div class=\"layout\">\n");
@@ -539,14 +528,7 @@ changes between two versions are the fragments whose window starts or ends betwe
 }
 
 pub fn console_page(ctx: &PageCtx, nav: &[NavEntry]) -> String {
-    let mut html = head(
-        ctx,
-        &format!("Query console · {}", ctx.site.title),
-        &format!(
-            "<script type=\"module\" src=\"{}assets/console.js\"></script>\n",
-            ctx.root
-        ),
-    );
+    let mut html = head(ctx, &format!("Query console · {}", ctx.site.title));
     html.push_str(&body_open(ctx, "console", ""));
     html.push_str(&topbar(ctx, None));
     html.push_str("<div class=\"layout\">\n");
@@ -557,7 +539,7 @@ pub fn console_page(ctx: &PageCtx, nav: &[NavEntry]) -> String {
 <h1>Query console</h1>
 <p class="lede">These docs are indexed by a Minigraf database,
 <a href="{root}docs.graph">docs.graph</a>. It is loaded into memory in your browser, so you can
-query it here. Changes you make are lost when you leave the page.</p>
+query it here. Changes you make last until you reload or close this tab.</p>
 <details class="schema"><summary>Schema</summary>
 <table>
 <thead><tr><th>Entity</th><th>Attributes</th><th>Valid time</th></tr></thead>
@@ -688,7 +670,7 @@ mod tests {
 
     #[test]
     fn search_box_is_an_aria_combobox() {
-        let html = search_box("../../", "v3.0.0");
+        let html = search_box("v3.0.0");
         for attr in [
             r#"<div class="search" hidden>"#,
             r#"role="combobox""#,
@@ -697,7 +679,6 @@ mod tests {
             r#"aria-label="Search the docs for v3.0.0""#,
             r#"<ul id="search-results" class="search-results" role="listbox""#,
             r#"role="status""#,
-            r#"<script type="module" src="../../assets/search.js"></script>"#,
         ] {
             assert!(html.contains(attr), "missing {attr}");
         }

@@ -177,16 +177,22 @@ JavaScript.
 
 ## Browser behaviour
 
-`assets/app.js` loads the WASM module when the browser is idle, then imports `docs.graph` into a
-`BrowserDb.openInMemory()` handle. It never uses the IndexedDB-backed `BrowserDb.open()`: nothing is
-stored in the browser, so a page refresh always reads the graph the server has. `docs.graph` is
-fetched with `cache: "no-cache"` (revalidated on every load); blobs are content-addressed, so a
-changed fragment always has a new URL.
+On the first page load, the tab imports `docs.graph` into a `BrowserDb.openInMemory()` handle.
+Initialization starts when the browser is idle or when a view first needs the database. All
+views share the same initialization promise, including navigation during the initial import.
+A full reload starts a fresh instance and revalidates the graph with `cache: "no-cache"`.
+
+For internal links, `assets/navigation.js` fetches the destination's generated HTML and mounts
+the article, diff, or console in the current document. Search results use the same navigation
+path. Back and Forward restore the view for the URL. Each generated page carries the hash of
+its build's checkpointed graph. If the destination names a different revision or the fetch
+fails, the browser opens the destination normally. Direct links and JavaScript-free visits
+continue to use the generated HTML.
 
 - **Version switch:** query the current page at the new version, keep fragments whose blob is
   unchanged, fetch the others, swap them in, update the sidebar and URL (`history.pushState`),
   and keep the reader's position. Changed fragments are briefly highlighted. A page that does not
-  exist in the target version falls back to normal navigation.
+  exist in the target version links to that version’s home page.
 - **Page navigator:** the builder lists each page's `##` headings (with their `###` headings
   nested) as "On this page". Screens 1280px wide or more show it as a column beside the page;
   narrower screens show it as a collapsed box under the title. In the browser, `app.js` marks the
