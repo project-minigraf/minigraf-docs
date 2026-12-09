@@ -48,7 +48,7 @@ src/
         └── fault_inject.rs     — FaultInjectingBackend: injects I/O errors for durability tests (test builds only)
 ```
 <!-- @end -->
-<!-- @since v3.0.0-alpha -->
+<!-- @updated v3.0.0-alpha -->
 Ordinary and window aggregates share exact numeric summation and the total
 value comparator. Ordinary sum/sum-distinct skip nonnumbers, and min/max
 compare every non-nil type. Distinct sum filters before retaining and charging
@@ -161,7 +161,7 @@ enum Value {
 ```
 
 <!-- @since v3.0.0-alpha -->
-From v3.0.0 `Value` is `#[non_exhaustive]` and has an eighth variant, `Set(ValueSet)`: a
+From v3.0.0-alpha `Value` is `#[non_exhaustive]` and has an eighth variant, `Set(ValueSet)`: a
 finite set of the scalar values above, never of sets, kept in `Value`'s order with
 duplicates removed (`#{...}` in Datalog). A `match` on `Value` outside the crate needs a
 wildcard arm.
@@ -194,7 +194,7 @@ wildcard arm.
 <!-- @until v3.0.0-alpha -->
 Pending (uncommitted) facts live in memory. Committed facts are stored in packed pages on disk and resolved on demand via the `CommittedFactReader` trait — no load-all at startup. Index lookups go through `OnDiskIndexReader` (Phase 6.5), which traverses B+tree pages via the LRU cache; index memory usage is O(cache_pages), not O(facts).
 <!-- @end -->
-<!-- @since v3.0.0-alpha -->
+<!-- @updated v3.0.0-alpha -->
 Pending (uncheckpointed) facts live in memory, indexed by entity and by attribute. Committed facts live only in the on-disk covering indexes: every index entry is a whole fact, so a read touches index leaves, the dictionary pages that translate its ids, and a value page for a long string, all through the LRU cache (`OnDiskReader`, through the `CommittedReader` trait). Nothing is loaded at startup, and memory is O(cache pages), not O(facts).
 <!-- @end -->
 
@@ -212,9 +212,9 @@ Four Datomic-style covering indexes are maintained for each committed fact:
 <!-- @until v3.0.0-alpha -->
 Each index entry is a `FactRef { page_id, slot_index }` — a pointer to the fact's location in the packed pages. Values are encoded with sort-order-preserving byte representation so range scans work correctly.
 
-In v7, `EavtKey` and `AevtKey` carry no value, so two values of one attribute written in the same transaction share a key, and reads can return only one of them. This is known issue [#371](https://github.com/project-minigraf/minigraf/issues/371), fixed in v3.0.0.
+In v7, `EavtKey` and `AevtKey` carry no value, so two values of one attribute written in the same transaction share a key, and reads can return only one of them. This is known issue [#371](https://github.com/project-minigraf/minigraf/issues/371), fixed in v3.0.0-alpha.
 <!-- @end -->
-<!-- @since v3.0.0-alpha -->
+<!-- @updated v3.0.0-alpha -->
 Each index entry *is* the whole fact, as a byte-comparable key, so a query never reads a separate fact page. See [File format (v8)](#file-format-v8) for the key layout. Two values of one attribute written in the same transaction are separate keys, and an assertion and a retraction of the same value in one transaction stay apart.
 <!-- @end -->
 
@@ -402,7 +402,7 @@ WAL file layout:
     [ len u32 | postcard-bytes ]×num_facts
 ```
 <!-- @end -->
-<!-- @since v3.0.0-alpha -->
+<!-- @updated v3.0.0-alpha -->
 ```
 WAL file layout:
   Header (32 bytes): magic "MWAL", version u32 (2),
@@ -454,14 +454,14 @@ A checkpoint that fails after it may have written (a failed write, a full disk, 
 
 1. **Parse** — EDN string → `DatalogQuery`; `not` / `not-join` / `Expr` clauses safety-checked at this stage; regex patterns in `matches?` validated at parse time
 2. **Plan** — `optimizer.rs` selects an index hint and reorders join clauses by selectivity; `Expr` clauses are passed through unchanged (not reordered — ordering guaranteed by safety check)
-<!-- @since v3.0.0-alpha -->
+<!-- @updated v3.0.0-alpha -->
 3. **Execute** — the streaming engine (below) runs the query: one tree of operators reading the covering indexes, with `:as-of`, net-assert (decided on the index keys, before any fact is decoded) and valid time applied while reading. The latest assertion's window is a fact's only current valid-time window; earlier windows stay visible through `:as-of` (#435). Rules are evaluated by the same engine. The executor's own query path is gone ([#551](https://github.com/project-minigraf/minigraf/issues/551)).
 <!-- @end -->
 <!-- @until v3.0.0-alpha -->
 3. **Execute** — `executor.rs` iterates patterns, resolves `FactRef`s via page cache, applies temporal filter:
    - Step 1: tx-time filter (`:as-of` counter or timestamp)
    - Step 2: net-assertion filter — per `(entity, attribute, value)` triple, keep only the latest `tx_count`; discard if that record is a retraction (`asserted = false`)
-     (Known issue [#435](https://github.com/project-minigraf/minigraf/issues/435): v2.x keeps the latest record per valid-time window rather than per triple, so a later assertion of the same fact with a different window does not replace the earlier window. Fixed in v3.0.0.)
+     (Known issue [#435](https://github.com/project-minigraf/minigraf/issues/435): v2.x keeps the latest record per valid-time window rather than per triple, so a later assertion of the same fact with a different window does not replace the earlier window. Fixed in v3.0.0-alpha.)
    - Step 3: valid-time filter (`:valid-at` or `:any-valid-time`)
    - Step 4: not / not-join post-filter — applied per candidate binding after pattern matching
    - Step 5: `Expr` clause evaluation (`apply_expr_clauses`) — filter predicates drop non-truthy rows; arithmetic bindings extend the binding with the result value; type mismatches and div/0 silently drop the row
@@ -577,7 +577,7 @@ one of its statements, so a user function that calls back gets `INT-001`.
 <!-- @until v3.0.0-alpha -->
 - Function registry (`FunctionRegistry`) is `Arc<RwLock<FunctionRegistry>>` — shared between all query executions; built-in aggregates registered at startup; user-defined aggregates and predicates registered via `register_aggregate` / `register_predicate` (Phase 7.7b)
 <!-- @end -->
-<!-- @since v3.0.0-alpha -->
+<!-- @updated v3.0.0-alpha -->
 - Function registry: `Functions`, a `RwLock<Arc<FunctionRegistry>>` shared by every handle of a database. A query takes a snapshot (an `Arc` clone) when it opens and reads every function from it, so it holds no lock while a user function runs and user functions may call back into the database. Registration (`register_*`, `try_register_*`) copies the registry, inserts the function and swaps the copy in (#180)
 <!-- @end -->
 - Page cache uses read-lock on hits, write-lock only on misses — minimises contention for read-heavy workloads

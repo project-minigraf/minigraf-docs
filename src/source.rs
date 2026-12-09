@@ -21,8 +21,7 @@ pub struct AuthoredPage {
 pub struct RawFrag {
     pub markdown: String,
     pub window: Window,
-    /// Set when an annotation inside the page made this fragment start later than the page:
-    /// rendered as an "Added in" badge.
+    /// Introduction version for the "Added in" badge. A revision can have a later window.
     pub added_in: Option<Version>,
 }
 
@@ -50,14 +49,14 @@ fn parse_annotation(line: &str) -> Result<Option<Annotation>> {
         .unwrap_or((directive, ""));
     let ann = match name {
         "end" => Annotation::End,
-        "since" => {
+        "since" | "updated" => {
             let v = Version::parse(arg)?;
             Annotation::Open(
                 Window {
                     from: Some(v),
                     to: None,
                 },
-                Some(v),
+                (name == "since").then_some(v),
             )
         }
         "until" => Annotation::Open(
@@ -316,6 +315,38 @@ mod tests {
         assert_eq!(p.frags[3].added_in, Some(v("v3.0.0")));
         assert_eq!(p.frags[4].added_in, Some(v("v3.0.0")));
         assert_eq!(p.frags[5].window, p.window);
+    }
+
+    #[test]
+    fn architecture_listing_changes_format_without_an_addition_badge() {
+        let page = parse_page("home", include_str!("../content/home.md")).unwrap();
+        for (tag, format) in [("v2.0.0", "v7"), ("v3.0.0-alpha", "v8")] {
+            let entries: Vec<_> = page
+                .frags
+                .iter()
+                .filter(|f| {
+                    f.window.contains(v(tag)) && f.markdown.contains("[Architecture](architecture)")
+                })
+                .collect();
+            assert_eq!(entries.len(), 1);
+            assert!(entries[0].markdown.contains(format));
+            assert_eq!(entries[0].added_in, None, "Architecture at {tag}");
+        }
+    }
+
+    #[test]
+    fn revision_preserves_the_introduction_date_across_wording_changes() {
+        let text = concat!(
+            "<!-- @since v2.0.12 -->\n",
+            "<!-- @until v3.0.0-alpha -->\nOld wording\n<!-- @end -->\n",
+            "<!-- @updated v3.0.0-alpha -->\nRevised wording\n<!-- @end -->\n",
+            "<!-- @end -->\n",
+        );
+        let frags = split_annotated(text, Window::ALL, 3).unwrap();
+        assert_eq!(frags.len(), 2);
+        assert_eq!(frags[0].window.to, Some(v("v3.0.0-alpha")));
+        assert_eq!(frags[1].window.from, Some(v("v3.0.0-alpha")));
+        assert!(frags.iter().all(|f| f.added_in == Some(v("v2.0.12"))));
     }
 
     #[test]

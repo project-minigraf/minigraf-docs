@@ -91,12 +91,17 @@ Parts that differ between versions are wrapped in annotations, each on its own l
 
 ```
 <!-- @since v3.0.0 -->     ... <!-- @end -->
+<!-- @updated v3.0.0 -->   ... <!-- @end -->
 <!-- @until v3.0.0 -->     ... <!-- @end -->
 <!-- @range v2.0.3..v3.0.0 --> ... <!-- @end -->
 ```
 
 Annotations nest (windows intersect). They are ignored inside code fences. They should wrap
 whole Markdown blocks: a list split by an annotation renders as two lists.
+
+`@since` and `@range` supply an introduction date for the “Added in” badge. `@updated`
+sets only the lower bound of the text's visibility window. A revision inside an existing
+`@since` block retains the enclosing introduction date.
 
 Use the first prerelease that ships a change as its boundary, for example
 `<!-- @since v3.0.0-alpha -->`. Boundaries are strict: `@since v3.0.0` excludes all of

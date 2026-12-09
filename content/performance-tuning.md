@@ -29,27 +29,33 @@ understand where time is spent.
 | Open (file-backed) | O(facts) | Page-cache warming; B+tree roots loaded lazily |
 | Checkpoint | O(facts) | WAL flush + B+tree rebuild across all 4 indexes |
 <!-- @end -->
-<!-- @since v3.0.0-alpha -->
+<!-- @updated v3.0.0-alpha -->
 | Operation | Cost | Notes |
 |---|---|---|
 | Insert / retract (any DB size) | O(1) | WAL append; independent of `.graph` size |
 | Query — bound entity or attribute | O(k) | Selective index fetch; k = facts for that entity/attr |
-| Query — no bound entity/attr | O(facts) | Full scan + in-memory filter |
+| Query — no bound entity/attr | O(facts) | Scan visible facts when no narrower index range applies |
 | Expression predicate `[(> ?x N)]` | O(N), early | Pushed down at first bound variable |
-| `not` / `not-join` | O(N²) worst case | Inner loop re-scans per binding |
-| `or` / `or-join` (mid-query) | O(N²) worst case | Branch expansion over full binding set |
-| `or` in a rule body | O(N) | Rule starts from empty binding — no re-scan |
+| `not` / `not-join` | O(N²) worst case | Independent bodies can run once. Correlated bodies run per binding |
+| `or` / `or-join` (mid-query) | O(N²) worst case | Independent branches can run once. Correlated branches run per binding |
+| `or` in a rule body | Depends on branches and rounds | Recursive evaluation can revisit a branch in each round |
 | Recursive rules | Super-linear | Semi-naive; deep chains are expensive |
 | Window functions | O(N log N) | Sort pass over result set |
 | Aggregates (`count`, `sum`, `min`, `max`) | O(N) | Single pass |
-| `(sum :with ?x)` cross-product join | O(N²) | No hash-join; avoid on large datasets |
+| `(sum :with ?x)` cross-product join | O(N²) | A cross product of two N-row inputs produces N² pairs |
 | Open (file-backed) | O(WAL) | Reads the newest valid meta page and replays the WAL; never rebuilds an index |
 | Checkpoint | O(change) | Copy-on-write: rewrites only the touched leaves and their paths, about 3 ms after one new fact at 10k–100k facts |
 <!-- @end -->
 
+<!-- @until v3.0.0-alpha -->
 **Selective fetch threshold:** the engine counts distinct bound entities + bound attributes across all
 patterns in the query. If the count is 1–4, it uses index-backed fetches instead of a full scan;
 beyond 4, a full scan is cheaper and the engine falls back to it automatically.
+<!-- @end -->
+<!-- @updated v3.0.0-alpha -->
+**Index selection.** The streaming engine chooses an index range for each pattern using
+its constants and bound variables. See the [scan and join rules](architecture#streaming-engine).
+<!-- @end -->
 
 ---
 
@@ -69,8 +75,8 @@ let db = OpenOptions::new()
 |---|---|---|
 | `page_cache_size` | 256 | pages (1 page = 4KB) |
 | `wal_checkpoint_threshold` | 1000 | WAL entries |
-| `max_derived_facts` | 1,000,000 | derived facts per rule iteration; from v3.0.0, in total |
-| `max_results` | 1,000,000; from v3.0.0, `usize::MAX` | facts a rule query derives in total; a deprecated alias from v3.0.0 |
+| `max_derived_facts` | 1,000,000 | derived facts per rule iteration; from v3.0.0-alpha, in total |
+| `max_results` | 1,000,000; from v3.0.0-alpha, `usize::MAX` | facts a rule query derives in total; a deprecated alias from v3.0.0-alpha |
 | `synchronous` | `SyncMode::Full` | durability level (`Full` / `Normal`) |
 
 **`page_cache_size`** — File-backed databases only. The LRU cache holds recently read B+tree pages
@@ -102,8 +108,8 @@ database, use `:max-derived-facts N` or `:max-results N` directly in the query v
 `max_derived_facts` limits the facts derived in one rule iteration; `max_results` limits the facts
 a rule query derives in total.
 <!-- @end -->
-<!-- @since v3.0.0-alpha -->
-From v3.0.0 there is one limit (#553): `max_derived_facts` limits the facts a rule query derives in
+<!-- @updated v3.0.0-alpha -->
+From v3.0.0-alpha there is one limit (#553): `max_derived_facts` limits the facts a rule query derives in
 total, across iterations, and `max_results` is a deprecated alias of it: the lower of the two
 applies, and `max_results` has no limit of its own by default, so it can lower the limit but not
 raise it.
@@ -112,7 +118,7 @@ raise it.
 Before v2.0.5, `max_results` also counts the database's own live facts, so with 1,000,000 or more
 live facts every rule query fails with `INT-020` until the limit is raised (#528).
 <!-- @end -->
-<!-- @since v2.0.5 -->
+<!-- @updated v2.0.5 -->
 The limit counts only the facts the rules derive, not the database's own facts.
 <!-- @end -->
 
@@ -170,7 +176,7 @@ let opts = OpenOptions::new()
 1,000,000, equal to `max_derived_facts`: a stratum starts another round only after deriving a new
 fact, so at the defaults the derived-facts limit is reached first, and this one matters only when
 lowered. Rounds are counted per stratum. A stratum still deriving after the limit fails with
-`INT-020`. Before v3.0.0 the limit was a fixed 1,000 rounds.
+`INT-020`. Before v3.0.0-alpha the limit was a fixed 1,000 rounds.
 
 ```rust
 let db = OpenOptions::new().max_iterations(10_000).path("my.graph").open()?;
@@ -266,8 +272,7 @@ tx.commit()?;
 
 ### Anchor with a concrete entity or attribute
 
-A full scan occurs only when both entity and attribute positions are unbound variables in every
-pattern. Binding either triggers the selective index fetch path.
+A concrete entity or attribute can narrow the index range the database reads.
 
 ```datalog
 ; Full scan — both entity and attribute are variables
@@ -280,8 +285,7 @@ pattern. Binding either triggers the selective index fetch path.
 (query [:find ?name :where [:alice :person/name ?name]])
 ```
 
-Almost all real queries bind at least one attribute keyword, so selective fetch applies by default.
-
+<!-- @until v3.0.0-alpha -->
 ### Use `or` in a rule body, not mid-query
 
 `or` mid-query re-evaluates branches over the full incoming binding set (O(N²)). The same logic
@@ -316,6 +320,23 @@ selectivity but does not move `not` / `or` — manual ordering still matters.
                [?e :role :admin]
                (not [?e :status :suspended])])
 ```
+
+<!-- @end -->
+<!-- @updated v3.0.0-alpha -->
+### Planning disjunction
+
+<a id="use-or-in-a-rule-body-not-mid-query"></a>
+An independent `or` branch can run once and store its matches for reuse. A branch
+whose first pattern uses an entity supplied by the outer row can probe that entity’s
+index range for each row.
+
+### Keep `not` / `not-join` selective
+
+An entity-bound negation can stop at the first match for each outer row. For an
+independent body, the engine can build a hash set once and check each outer row
+against it. See the [streaming engine](architecture#streaming-engine) for the conditions
+that select each plan.
+<!-- @end -->
 
 ### Batch unrelated writes into one commit
 

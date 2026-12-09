@@ -799,7 +799,7 @@ Give each actor its own Minigraf file and make the actor its only writer. Store 
 
 **A central log as the source of truth.** For actors spread across machines, keep a durable log (for example Kafka, partitioned by actor id) as the source of truth. Each actor's file is then a local view that can be rebuilt from the log at any time. Minigraf needs no replication or merge for this. If the log holds raw facts, a rebuild copies facts and runs no actor code. A change to the actor's code cannot break a rebuild, which is a common pain with event-sourced actors.
 
-<!-- @since v3.0.0-alpha -->
+<!-- @updated v3.0.0-alpha -->
 The actor commits as usual, then reads its new records with the [fact log](database-tools#the-fact-log) and appends them to the central log. A transaction counts as done only once its records are in the log. To rebuild, [`LogWriter`](database-tools#building-a-database-from-records) builds a new file from those records and keeps each one's `tx_count`, `tx_id` and valid-time window, so the rebuilt file has the same history as the one it replaces.
 <!-- @end -->
 <!-- @until v3.0.0-alpha -->

@@ -7,13 +7,13 @@ order: 40
 This guide shows how to use Minigraf in AI agents, mobile apps, and the browser. It runs inside the application without a separate database server, and its queries can use both transaction time and valid time.
 
 <!-- @until v3.0.0-alpha -->
-**Support tiers.** The Rust crate and the Python binding are **Tier 1**: fully tested. Node.js, browser WASM, WASI, Java/JVM, Android, Swift and C are **Tier 2 (experimental)**: built and smoke-tested in their own repositories. Tier 1 platforms are Linux (ext4, xfs), macOS (APFS) and Windows (NTFS) on local disk. See [support tiers](https://github.com/project-minigraf/minigraf/blob/main/PHILOSOPHY.md#support-tiers) and, before adopting, the [known issues in the current release](https://github.com/project-minigraf/minigraf/issues/421).
+**Support tiers.** The Rust crate and the Python binding are **Tier 1**: fully tested. Node.js, browser WASM, WASI, Java/JVM, Android, Swift and C are **Tier 2 (experimental)**: built and smoke-tested in their own repositories. Tier 1 platforms are Linux (ext4, xfs), macOS (APFS) and Windows (NTFS) on local disk. See [support tiers](https://github.com/project-minigraf/minigraf/blob/main/PHILOSOPHY.md#support-tiers) and, before adopting, the [known v2 issues](https://github.com/project-minigraf/minigraf/issues/421).
 <!-- @end -->
-<!-- @since v3.0.0-alpha -->
-**Support tiers.** The Rust crate, the Python binding and browser WASM are **Tier 1**: fully tested. Node.js, WASI, Java/JVM, Android, Swift and C are **Tier 2 (experimental)**: built and smoke-tested in their own repositories. Tier 1 platforms are Linux (ext4, xfs), macOS (APFS) and Windows (NTFS) on local disk. See [support tiers](https://github.com/project-minigraf/minigraf/blob/main/PHILOSOPHY.md#support-tiers) and, before adopting, the [known issues in the current release](https://github.com/project-minigraf/minigraf/issues/421).
+<!-- @updated v3.0.0-alpha -->
+**Support tiers.** The Rust crate, the Python binding and browser WASM are **Tier 1**: fully tested. Node.js, WASI, Java/JVM, Android, Swift and C are **Tier 2 (experimental)**: built and smoke-tested in their own repositories. Tier 1 platforms are Linux (ext4, xfs), macOS (APFS) and Windows (NTFS) on local disk. See [support tiers](https://github.com/project-minigraf/minigraf/blob/main/PHILOSOPHY.md#support-tiers) and, before adopting, the [known v3 prerelease issues](https://github.com/project-minigraf/minigraf/milestone/1).
 <!-- @end -->
 
-For each core release, including a prerelease, every binding publishes at the matching version. This includes Tier 2. A binding that cannot publish blocks the release.
+Under the current release policy, every binding publishes at the matching core version, including prereleases. This includes Tier 2. A binding that cannot publish blocks the release.
 
 **Developer tooling ideas.** See [Developer Tooling Ideas](developer-tooling-ideas) for proposed tools, fact schemas, and example queries. These are examples, not official tools.
 
@@ -202,7 +202,7 @@ dependencies {
 }
 ```
 <!-- @end -->
-<!-- @since v3.0.0-alpha -->
+<!-- @updated v3.0.0-alpha -->
 ```kotlin
 dependencies {
     implementation("io.github.project-minigraf:minigraf-android:3.0.0-alpha")
@@ -220,7 +220,7 @@ import uniffi.minigraf_ffi.MiniGrafDb
 import uniffi.minigraf_ffi.MiniGrafException
 ```
 <!-- @end -->
-<!-- @since v3.0.0-alpha -->
+<!-- @updated v3.0.0-alpha -->
 ```kotlin
 import io.github.project_minigraf.minigraf.MiniGrafDb
 import io.github.project_minigraf.minigraf.MiniGrafException
@@ -331,7 +331,7 @@ targets: [
 
 Use 2.0.1 or later. Earlier semver tags in minigraf-swift point at a manifest with a placeholder checksum and do not resolve; see the [minigraf-swift README](https://github.com/project-minigraf/minigraf-swift).
 <!-- @end -->
-<!-- @since v3.0.0-alpha -->
+<!-- @updated v3.0.0-alpha -->
 In Xcode: **File → Add Package Dependencies**, enter `https://github.com/project-minigraf/minigraf-swift` and select **Exact Version** `3.0.0-alpha`.
 
 Or add it directly to your `Package.swift`:
@@ -462,8 +462,8 @@ Users can make changes offline that the application later needs to reconcile. Re
 <!-- @until v3.0.0-alpha -->
 > **Support tier 2 (experimental).** Built and smoke-tested in its own repository, released in lock-step with every core release. See [support tiers](https://github.com/project-minigraf/minigraf/blob/main/PHILOSOPHY.md#support-tiers).
 <!-- @end -->
-<!-- @since v3.0.0-alpha -->
-> **Support tier 1.** Fully tested and released at the same time as every core release. The IndexedDB backend is Tier 1; the OPFS backend (v3.0.0) starts at Tier 2 until it has shipped. See [support tiers](https://github.com/project-minigraf/minigraf/blob/main/PHILOSOPHY.md#support-tiers).
+<!-- @updated v3.0.0-alpha -->
+> **Support tier 1.** Fully tested and released at the same time as every core release. The IndexedDB backend is Tier 1; the OPFS backend starts at Tier 2 in v3.0.0-alpha. See [support tiers](https://github.com/project-minigraf/minigraf/blob/main/PHILOSOPHY.md#support-tiers).
 <!-- @end -->
 
 Two distinct WASM targets:
@@ -611,13 +611,14 @@ after meta rot. See [durability and recovery](durability#browser-storage-modes).
 - **Single-threaded**: Runs on the main thread or in a Web Worker; no shared state between workers.
 - **Install**: `npm install @minigraf/browser`
 <!-- @end -->
-<!-- @since v3.0.0-alpha -->
+<!-- @updated v3.0.0-alpha -->
 - **Browser only**: `BrowserDb` requires a browser environment with IndexedDB. Not compatible with Node.js, Deno, or Bun.
 - **Single-threaded**: Runs on the main thread or in a Web Worker; no shared state between workers.
 - **Install**: `npm install @minigraf/browser@next`
 <!-- @end -->
 
-<!-- @range v2.0.12..v3.0.0-alpha -->
+<!-- @since v2.0.12 -->
+<!-- @until v3.0.0-alpha -->
 #### Durability when an IndexedDB write fails
 
 `BrowserDb` commits each write in one atomic IndexedDB transaction. If that transaction fails, for example with `QuotaExceededError`, the write rejects with `[STG-048]`. Any later `execute` write, `checkpoint` or `importGraph` rejects with `[STG-046]` and changes nothing.
@@ -625,7 +626,7 @@ after meta rot. See [durability and recovery](durability#browser-storage-modes).
 Queries, rule registration and `exportGraph()` still work. An export reads memory and includes the rejected write even though it never reached storage. Reopen the database to return to the state before the failed write, with no partial changes ([#894](https://github.com/project-minigraf/minigraf/issues/894)).
 <!-- @end -->
 
-<!-- @since v3.0.0-alpha -->
+<!-- @updated v3.0.0-alpha -->
 #### Durability when an IndexedDB write fails
 
 `BrowserDb` commits each write in one atomic IndexedDB transaction. If it fails, for example with `QuotaExceededError`, the write rejects with `[STG-048]`. Later `execute` writes, `commit()`, `checkpoint` and `importGraph` reject with `[STG-046]` and change nothing, matching native and OPFS. They do not start an IndexedDB transaction. Each flush waits for earlier flushes and is not sent if one has failed. A successful `checkpoint()` means every earlier write reached storage.
@@ -633,6 +634,7 @@ Queries, rule registration and `exportGraph()` still work. An export reads memor
 Queries, cursors, prepared queries, rule registration, `beginWrite()` staging, `exportGraph()` and `close()` still work. Changes applied in memory before the failure remain readable and appear in exports, even if the write never reached storage.
 
 Reopen the database to return to the state before the failed write, with no partial changes. If a migration write fails during `BrowserDb.open()`, it rejects with `[STG-048]` and returns no handle ([#894](https://github.com/project-minigraf/minigraf/issues/894)).
+<!-- @end -->
 <!-- @end -->
 
 ---
@@ -712,7 +714,7 @@ For Node.js consumers, the `@minigraf/wasi` npm package provides an ESM loader:
 npm install @minigraf/wasi
 ```
 <!-- @end -->
-<!-- @since v3.0.0-alpha -->
+<!-- @updated v3.0.0-alpha -->
 ```sh
 npm install @minigraf/wasi@next
 ```
@@ -741,7 +743,7 @@ Both platforms support WASI. Build the binary as above and follow the platform's
 <!-- @until v3.0.0-alpha -->
 The `wasm` feature flag already gates `optimizer.rs` to keep the browser binary lean.
 <!-- @end -->
-<!-- @since v3.0.0-alpha -->
+<!-- @updated v3.0.0-alpha -->
 Every build, browser and WASI included, orders query clauses by selectivity; no answer depends on that order. The `wasm` feature flag is deprecated and does nothing.
 <!-- @end -->
 
@@ -762,7 +764,7 @@ Minigraf for Python ships as `minigraf` on PyPI with pre-built wheels for Linux 
 pip install minigraf
 ```
 <!-- @end -->
-<!-- @since v3.0.0-alpha -->
+<!-- @updated v3.0.0-alpha -->
 ```sh
 pip install --pre minigraf==3.0.0a0
 ```
@@ -794,7 +796,7 @@ Minigraf for Node.js ships as `minigraf` on npm — a native addon (not WASM) wi
 npm install minigraf
 ```
 <!-- @end -->
-<!-- @since v3.0.0-alpha -->
+<!-- @updated v3.0.0-alpha -->
 ```sh
 npm install minigraf@next
 ```
@@ -829,7 +831,7 @@ dependencies {
 }
 ```
 <!-- @end -->
-<!-- @since v3.0.0-alpha -->
+<!-- @updated v3.0.0-alpha -->
 ```kotlin
 // build.gradle.kts
 dependencies {
@@ -843,7 +845,7 @@ dependencies {
 import uniffi.minigraf_ffi.MiniGrafDb
 ```
 <!-- @end -->
-<!-- @since v3.0.0-alpha -->
+<!-- @updated v3.0.0-alpha -->
 ```kotlin
 import io.github.project_minigraf.minigraf.MiniGrafDb
 ```
@@ -873,7 +875,7 @@ Download from [minigraf-c releases](https://github.com/project-minigraf/minigraf
 curl -L https://github.com/project-minigraf/minigraf-c/releases/download/v2.0.4/minigraf-c-v2.0.4-linux-x86_64.tar.gz | tar xz
 ```
 <!-- @end -->
-<!-- @since v3.0.0-alpha -->
+<!-- @updated v3.0.0-alpha -->
 ```sh
 # Linux x86_64
 curl -L https://github.com/project-minigraf/minigraf-c/releases/download/v3.0.0-alpha/minigraf-c-v3.0.0-alpha-linux-x86_64.tar.gz | tar xz

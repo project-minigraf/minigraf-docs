@@ -41,7 +41,7 @@ cd minigraf
 cargo build
 ```
 <!-- @end -->
-<!-- @since v3.0.0-alpha -->
+<!-- @updated v3.0.0-alpha -->
 The commands below use a source checkout for the tutorial dataset. Clone the alpha tag and build it:
 
 ```bash

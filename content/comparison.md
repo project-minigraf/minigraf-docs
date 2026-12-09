@@ -22,11 +22,11 @@ For parameter APIs, see [XTDB](https://docs.xtdb.com/xtql/tutorials/introducing-
 | **Rust** | ✅ Yes | ❌ Clojure | ✅ Yes | ❌ Java | ❌ C |
 | **WebAssembly support** | ✅ Yes (browser, WASI) | ❌ No | ⚠️ Limited | ❌ No | ✅ Yes |
 | **Platform support** | Tier 1: Rust, Python. Tier 2 (experimental): WASM, WASI, Android, iOS, Node.js, Java, C | JVM only | Native, WASM (limited) | JVM only | Native, WASM |
-| **Maturity** | Young (v1.0 in 2026). Known data-integrity issues on v2.x, fixed in v3.0.0 | Mature | Pre-1.0 | Mature | Decades of production use |
+| **Maturity** | Young (v1.0 in 2026). Known data-integrity issues on v2.x, fixed in v3.0.0-alpha | Mature | Pre-1.0 | Mature | Decades of production use |
 
 Minigraf's bindings are split into [support tiers](https://github.com/project-minigraf/minigraf/blob/main/PHILOSOPHY.md#support-tiers). Before adopting v2.x, read the [known issues in the current release](https://github.com/project-minigraf/minigraf/issues/421).
 <!-- @end -->
-<!-- @since v3.0.0-alpha -->
+<!-- @updated v3.0.0-alpha -->
 | Feature | Minigraf | XTDB | Cozo | Neo4j | SQLite |
 |---|---|---|---|---|---|
 | **Query language** | Datalog | SQL and XTQL (2.x); Datalog (1.x) | Datalog | Cypher | SQL |
@@ -34,18 +34,20 @@ Minigraf's bindings are split into [support tiers](https://github.com/project-mi
 | **Bi-temporal** | ✅ Yes | ✅ Yes | ⚠️ Time travel | ❌ No | ❌ No |
 | **In-process option** | Yes | [JVM node](https://docs.xtdb.com/drivers/clojure.html) | Yes | Embedded in the JVM | Yes |
 | **Relationships in queries** | Reference facts and recursive Datalog rules | Table joins (2.x); Datalog joins (1.x) | Relations and recursive Datalog rules | Nodes and relationships in Cypher | Joins and recursive CTEs |
-| **Window Functions** | ✅ Yes; `lag`/`lead` (v3.0.0) | ✅ Yes | ✅ Yes | ⚠️ Limited | ✅ Yes |
+| **Window Functions** | ✅ Yes; `lag`/`lead` (v3.0.0-alpha) | ✅ Yes | ✅ Yes | ⚠️ Limited | ✅ Yes |
 | **User-Defined Functions** | ✅ UDF aggregates + predicates (v0.17.0) | ✅ Yes | ✅ Yes | ✅ Yes | ✅ Yes |
 | **Query parameters** | `$slot` bindings for temporal values (v0.18.0) | Bind parameters in 2.x | Named script parameters | Cypher parameters | SQL bind parameters |
-| **Set values** | ✅ `#{...}` values, membership predicates, `collect-set` (v3.0.0) | ✅ Yes | ⚠️ Lists | ⚠️ Lists | ❌ No |
-| **Ordered, bounded results** | ✅ `:order-by`, `:limit`, `:offset`, top-k (v3.0.0) | ✅ Yes | ✅ Yes | ✅ Yes | ✅ Yes |
+| **Set values** | ✅ `#{...}` values, membership predicates, `collect-set` (v3.0.0-alpha) | ✅ Yes | ⚠️ Lists | ⚠️ Lists | ❌ No |
+| **Ordered, bounded results** | ✅ `:order-by`, `:limit`, `:offset`, top-k (v3.0.0-alpha) | ✅ Yes | ✅ Yes | ✅ Yes | ✅ Yes |
 | **Rust** | ✅ Yes | ❌ Clojure | ✅ Yes | ❌ Java | ❌ C |
 | **WebAssembly support** | ✅ Yes (IndexedDB; OPFS in dedicated workers; WASI) | ❌ No | ⚠️ Limited | ❌ No | ✅ Yes |
 | **Platform support** | Tier 1: Rust, Python, browser WASM (OPFS backend starts at Tier 2). Tier 2 (experimental): WASI, Android, iOS, Node.js, Java, C | JVM only | Native, WASM (limited) | JVM only | Native, WASM |
-| **Maturity** | Young (v1.0 in 2026); v3.0.0 brings file format v8 and data-integrity fixes | Mature | Pre-1.0 | Mature | Decades of production use |
+| **Maturity** | Young (v1.0 in 2026); v3.0.0-alpha brings file format v8 and data-integrity fixes | Mature | Pre-1.0 | Mature | Decades of production use |
 
 Minigraf's bindings are split into [support tiers](https://github.com/project-minigraf/minigraf/blob/main/PHILOSOPHY.md#support-tiers).
 
+<!-- @end -->
+<!-- @since v3.0.0-alpha -->
 Rust, Python, JVM/Android, Swift, Node.js, C and browser write transactions support
 [bounded incoming-reference discovery](cookbook-application-workflows#bounded-incoming-reference-discovery)
 before staging deletes. The lookup returns either all live scalar Ref links or

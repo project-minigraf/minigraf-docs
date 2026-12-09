@@ -122,6 +122,9 @@ test("switching to a prerelease labels it and browser history restores it in pla
     await page.waitForFunction((t) => document.body.dataset.version === t, tag);
   };
   await pick("v3.0.0-alpha");
+  const architecture = page.locator("#frags .frag").filter({ has: page.getByRole("link", { name: "Architecture", exact: true }) });
+  assert.match(await architecture.textContent(), /file format \(v8\)/);
+  assert.equal(await architecture.locator(".badge-added").count(), 0);
   assert.match(await page.locator("#banner").textContent(), /which is a prerelease/);
   assert.equal(await page.locator(".picker-current").textContent(), "v3.0.0-alpha (prerelease)");
   assert.match(await page.locator("#assembled-query").textContent(), /2002-12-31T23:59:59\.100Z/);
@@ -493,8 +496,8 @@ test("search keyboard: slash, arrows, Enter and Escape", async () => {
   await context.close();
 });
 
-test("a result in a section split by @since/@until opens at its section heading", async () => {
-  // The Pages list on home is split around the Architecture @until/@since blocks, so the
+test("a result in a section split by version annotations opens at its section heading", async () => {
+  // The Pages list on home is split around the Architecture variants, so the
   // Comparison line is in a fragment that does not start with a heading.
   const { page, context, errors } = await openPage("v3.0.0/home/");
   await searchFor(page, "side-by-side comparison ");

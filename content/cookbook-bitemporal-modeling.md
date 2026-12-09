@@ -200,7 +200,7 @@ in [Audit and Time-Travel Idioms](cookbook-time-travel).
 
 **Visualize:** [Open this recipe in the time travel visualizer →](https://project-minigraf.github.io/minigraf-visualizer/#data=KHRyYW5zYWN0IHs6dmFsaWQtZnJvbSAiMjAyMy0wNi0wMSJ9CiAgICAgICAgICBbWzphbGljZSA6d29ya3MtYXQgOnN0YXJ0dXBjb11dKQoocmV0cmFjdCBbWzphbGljZSA6d29ya3MtYXQgOnN0YXJ0dXBjb11dKQoodHJhbnNhY3Qgezp2YWxpZC1mcm9tICIyMDIzLTA2LTAxIiA6dmFsaWQtdG8gIjIwMjUtMTItMzEifQogICAgICAgICAgW1s6YWxpY2UgOndvcmtzLWF0IDpzdGFydHVwY29dXSk&title=Closing+an+open-ended+fact&tx=3&e=:alice&view=map)
 <!-- @end -->
-<!-- @since v3.0.0-alpha -->
+<!-- @updated v3.0.0-alpha -->
 ```datalog
 ;; Alice joined StartupCo on 2023-06-01 (open-ended)
 (transact {:valid-from "2023-06-01"}
@@ -249,7 +249,7 @@ in [Audit and Time-Travel Idioms](cookbook-time-travel).
 
 **Visualize:** [Open this recipe in the time travel visualizer →](https://project-minigraf.github.io/minigraf-visualizer/#data=KHRyYW5zYWN0IHs6dmFsaWQtZnJvbSAiMjAyNC0wMS0wMSJ9IFtbOmFsaWNlIDpzYWxhcnkgNzUwMDBdXSkKKHRyYW5zYWN0IHs6dmFsaWQtZnJvbSAiMjAyMy0wNi0wMSJ9IFtbOmFsaWNlIDp3b3Jrcy1hdCA6c3RhcnR1cGNvXV0pCihyZXRyYWN0IFtbOmFsaWNlIDpzYWxhcnkgNzUwMDBdXSkKKHRyYW5zYWN0IHs6dmFsaWQtZnJvbSAiMjAyNC0wMS0wMSJ9ICA7OyBzYW1lIHN0YXJ0IGRhdGUgYXMgdGhlIHdyb25nIGZhY3QKICAgICAgICAgIFtbOmFsaWNlIDpzYWxhcnkgODAwMDBdXSkKKHJldHJhY3QgW1s6YWxpY2UgOndvcmtzLWF0IDpzdGFydHVwY29dXSkKKHRyYW5zYWN0IHs6dmFsaWQtZnJvbSAiMjAyMy0wNi0wMSIgOnZhbGlkLXRvICIyMDI1LTEyLTMxIn0KICAgICAgICAgIFtbOmFsaWNlIDp3b3Jrcy1hdCA6c3RhcnR1cGNvXV0pCih0cmFuc2FjdCB7OnZhbGlkLWZyb20gIjIwMjYtMDEtMTUifQogICAgICAgICAgW1s6YWxpY2UgOndvcmtzLWF0IDpuZXh0Y29ycF1dKQ&title=Correction+vs.+lifecycle+end&vt=any&e=:alice&view=map)
 <!-- @end -->
-<!-- @since v3.0.0-alpha -->
+<!-- @updated v3.0.0-alpha -->
 ```datalog
 ;; ERROR CORRECTION — the original value was WRONG
 ;; Withdraw it, and assert the right value with the original valid-from
