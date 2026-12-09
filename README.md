@@ -29,8 +29,11 @@ Text shared by every version.
 <!-- @until v3.0.0 -->
 Text for versions before v3.0.0.
 <!-- @end -->
+<!-- @updated v3.0.0 -->
+Revised description of the same feature.
+<!-- @end -->
 <!-- @since v3.0.0 -->
-Text for v3.0.0 and later.
+Description of a feature introduced in v3.0.0.
 <!-- @end -->
 <!-- @range v2.0.3..v3.0.0 -->
 Text for v2.0.3 up to (not including) v3.0.0.
@@ -46,9 +49,10 @@ Text for v2.0.3 up to (not including) v3.0.0.
 - Annotations go on their own lines and wrap whole blocks (paragraphs, lists, tables, code
   blocks). A table or list cut in half by an annotation renders as two. To change one row of a
   table, put the whole table in both variants.
-- Write the text each version should say, as if the other version did not exist. Avoid "new in
-  v3" or "goes live in v3" phrasing: a section that starts after the page does gets an
-  "Added in" badge automatically.
+- Use `@since` for additions. It gives a feature introduced after the page an “Added in”
+  badge. Use `@updated` for a revised list entry, table, example or description. It selects
+  the new wording from that version onward. If the feature itself has an introduction
+  date, wrap both wording variants in its original `@since` block to keep that badge.
 - Link to another page by slug: `[negation](datalog-reference#negation)`. Link to the site's
   tools with `site:`: `[What changed](site:diff/)`. The build fails if a link names a page or
   heading that does not exist in some version that shows the link.

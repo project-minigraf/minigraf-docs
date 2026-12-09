@@ -217,7 +217,7 @@ UDF names in `:find` aggregates, `:over` window clauses, and `[(name? ?var)]` fi
 Error: [INT-029] unknown aggregate function: 'delivery-score'
 ```
 <!-- @end -->
-<!-- @since v3.0.0-alpha -->
+<!-- @updated v3.0.0-alpha -->
 ```
 Error: [QRY-010] unknown aggregate function: 'delivery-score'
 ```

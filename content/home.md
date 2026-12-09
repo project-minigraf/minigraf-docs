@@ -43,7 +43,7 @@ Each recipe starts with a task, shows the Datalog or Rust code, and explains the
 <!-- @until v3.0.0-alpha -->
 - **[Architecture](architecture)** — Module structure, EAV data model, file format (v7), WAL layout, storage internals, and cross-platform workspace crates
 <!-- @end -->
-<!-- @since v3.0.0-alpha -->
+<!-- @updated v3.0.0-alpha -->
 - **[Architecture](architecture)** — Module structure, EAV data model, file format (v8), WAL layout, storage internals, and cross-platform workspace crates
 <!-- @end -->
 - **[Use Cases](use-cases)** — Examples for AI agents, mobile apps, and the browser
