@@ -90,7 +90,7 @@ export async function openGraph(bytes) {
 let dbPromise = null;
 let dbReady = null;
 
-/** The docs index, loaded once per page. */
+/** The docs index, shared across views in the current tab. */
 export function getDb() {
   if (!dbPromise) {
     dbPromise = (async () => {
@@ -101,7 +101,10 @@ export function getDb() {
       dbReady = db;
       document.documentElement.dataset.index = "ready";
       return db;
-    })();
+    })().catch((err) => {
+      dbPromise = null;
+      throw err;
+    });
   }
   return dbPromise;
 }
@@ -146,6 +149,9 @@ export function fetchBlob(hash) {
       fetch(new URL(`blobs/${hash}.html`, root)).then((r) => {
         if (!r.ok) throw new Error(`blob ${hash}: HTTP ${r.status}`);
         return r.text();
+      }).catch((err) => {
+        blobCache.delete(hash);
+        throw err;
       }),
     );
   }
@@ -177,7 +183,7 @@ export function inlineTitle(s) {
     .join("");
 }
 
-function setupChrome() {
+export function setupChrome(signal) {
   const toggle = document.querySelector(".menu-toggle");
   const sidebar = document.getElementById("sidebar");
   if (toggle && sidebar) {
@@ -209,14 +215,12 @@ function setupChrome() {
   if (picker) {
     document.addEventListener("click", (e) => {
       if (picker.open && !picker.contains(e.target)) picker.open = false;
-    });
+    }, { signal });
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && picker.open) {
         picker.open = false;
         picker.querySelector("summary").focus();
       }
-    });
+    }, { signal });
   }
 }
-
-setupChrome();

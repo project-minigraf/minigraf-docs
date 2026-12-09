@@ -538,3 +538,124 @@ test("search fits a phone screen", async () => {
   assert.ok(width <= 375, `page is ${width}px wide`);
   await context.close();
 });
+
+test("one docs graph import spans article, search, tools and history until reload", async (t) => {
+  const context = await browser.newContext();
+  t.after(() => context.close());
+  const page = await context.newPage();
+  page.setDefaultTimeout(10000);
+  let imports = 0;
+  await page.exposeFunction("recordGraphImport", () => imports++);
+  await page.route("**/minigraf_wasm.js", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, body: await response.text() + `
+      const importGraph = BrowserDb.prototype.importGraph;
+      BrowserDb.prototype.importGraph = async function(bytes) {
+        await window.recordGraphImport();
+        return importGraph.call(this, bytes);
+      };` });
+  });
+
+  await page.goto(origin + BASE + "v3.0.0/home/");
+  await indexReady(page);
+  assert.equal(imports, 1);
+  await page.locator('#sidebar a[data-slug="architecture"]').click();
+  await page.waitForURL("**/v3.0.0/architecture/");
+  await indexReady(page);
+  assert.equal(imports, 1, "the sidebar reuses the docs database");
+
+  const result = (await searchFor(page, "PRS-015 ")).first();
+  const href = await result.getAttribute("data-href");
+  await result.click();
+  await page.waitForURL(href);
+  assert.ok(await page.evaluate(() => document.getElementById(location.hash.slice(1)) !== null));
+  assert.equal(imports, 2, "search adds only its own index");
+
+  await page.getByRole("link", { name: "What changed", exact: true }).first().click();
+  await page.locator("#diff-queries:not([hidden])").waitFor();
+  await page.locator(".toplinks").getByText("Query console").click();
+  await page.locator("#console-output table").waitFor();
+  await page.goBack();
+  await page.locator("#diff-queries:not([hidden])").waitFor();
+  await page.goForward();
+  await page.locator("#console-output table").waitFor();
+  assert.equal(imports, 2);
+  await page.reload();
+  await page.locator("#console-output table").waitFor();
+  assert.equal(imports, 3, "a reload imports a fresh docs database");
+});
+
+test("internal navigation works while the initial graph is loading", async (t) => {
+  const context = await browser.newContext();
+  t.after(() => context.close());
+  const page = await context.newPage();
+  page.setDefaultTimeout(10000);
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  let requests = 0;
+  await page.route("**/docs.graph.gz", async (route) => {
+    requests++;
+    await gate;
+    await route.continue();
+  });
+  const loading = page.waitForRequest("**/docs.graph.gz");
+  await page.goto(origin + BASE + "latest/home/");
+  await loading;
+  await page.evaluate(() => { window.originalDocument = document; });
+  await page.locator('#sidebar a[data-slug="architecture"]').click();
+  await page.waitForURL("**/latest/architecture/");
+  await page.locator(".brand").click();
+  await page.waitForURL("**/latest/home/");
+  release();
+  await indexReady(page);
+  assert.equal(await page.evaluate(() => window.originalDocument === document), true);
+  assert.equal(requests, 1);
+});
+
+test("Back restores the reading position after the diff results render", async (t) => {
+  const { page, context } = await openPage("diff/?from=v2.0.4&to=v3.0.0");
+  t.after(() => context.close());
+  const section = page.locator('.diff-index a[href="#page-architecture"]');
+  await section.click();
+  const offset = await page.evaluate(() => scrollY);
+  assert.ok(offset > 200);
+  await page.locator(".toplinks").getByText("Query console").evaluate((a) => a.click());
+  await page.locator("#console-output table").waitFor();
+  await page.goBack();
+  await page.locator(".diff-index").waitFor();
+  assert.ok(Math.abs(await page.evaluate(() => scrollY) - offset) < 2);
+});
+
+test("a later view can retry a failed first graph download", async (t) => {
+  const context = await browser.newContext();
+  t.after(() => context.close());
+  const page = await context.newPage();
+  page.setDefaultTimeout(5000);
+  const graphFiles = /\/docs\.graph(?:\.gz)?$/;
+  await page.route(graphFiles, (route) => route.fulfill({ status: 503, body: "" }));
+  await page.goto(origin + BASE + "console/");
+  await page.locator("#console-output .result-error").waitFor();
+  await page.unroute(graphFiles);
+  await page.locator(".brand").click();
+  await page.locator("#page-title").waitFor();
+  await page.locator(".toplinks").getByText("Query console").click();
+  await page.locator("#console-output table").waitFor();
+});
+
+test("a destination built with another graph opens in a fresh document", async (t) => {
+  const { page, context } = await openPage("latest/home/");
+  t.after(() => context.close());
+  await indexReady(page);
+  await page.evaluate(() => { window.originalDocument = document; });
+  await page.route("**/latest/architecture/", async (route) => {
+    const response = await route.fetch();
+    const html = (await response.text()).replace(
+      /(<meta name="graph-revision" content=")[^"]+"/, '$1different-revision"',
+    );
+    await route.fulfill({ response, body: html });
+  });
+  await page.locator('#sidebar a[data-slug="architecture"]').click();
+  await page.waitForURL("**/latest/architecture/");
+  await indexReady(page);
+  assert.equal(await page.evaluate(() => document === window.originalDocument), false);
+});

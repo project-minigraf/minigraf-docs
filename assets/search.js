@@ -24,12 +24,6 @@ const DEBOUNCE_MS = 120;
 const UPDATED =
   "The docs were updated since this page loaded. Reload the page to search.";
 
-const box = document.querySelector(".search");
-const input = document.getElementById("search-input");
-const list = document.getElementById("search-results");
-const status = document.getElementById("search-status");
-const toggle = document.querySelector(".search-toggle");
-
 // ── The index ────────────────────────────────────────────────────────────────
 
 let indexPromise = null;
@@ -53,7 +47,7 @@ function loadIndex() {
       );
       return { docs, search, anchors };
     })();
-    indexPromise.catch(() => {}); // Reported where it is awaited.
+    indexPromise.catch(() => { indexPromise = null; }); // A later search can retry.
   }
   return indexPromise;
 }
@@ -226,219 +220,236 @@ async function snippet(blob, terms) {
 
 // ── UI ──────────────────────────────────────────────────────────────────────
 
-let selected = -1;
-let seq = 0;
-let timer = null;
-let message = null;
+export function mountSearch(navigate, signal) {
+  const box = document.querySelector(".search");
+  const input = document.getElementById("search-input");
+  const list = document.getElementById("search-results");
+  const status = document.getElementById("search-status");
+  const toggle = document.querySelector(".search-toggle");
 
-function tag() {
-  return document.body.dataset.version;
-}
+  let selected = -1;
+  let seq = 0;
+  let timer = null;
+  let message = null;
 
-function setLabel() {
-  input.setAttribute("aria-label", `Search the docs for ${tag()}`);
-}
-
-function options() {
-  return [...list.querySelectorAll('[role="option"]')];
-}
-
-function select(i) {
-  const opts = options();
-  selected = opts.length ? Math.max(-1, Math.min(i, opts.length - 1)) : -1;
-  opts.forEach((o, k) => o.setAttribute("aria-selected", String(k === selected)));
-  if (selected >= 0) {
-    input.setAttribute("aria-activedescendant", opts[selected].id);
-    opts[selected].scrollIntoView({ block: "nearest" });
-  } else {
-    input.removeAttribute("aria-activedescendant");
+  function tag() {
+    return document.body.dataset.version;
   }
-}
 
-function showMessage(text) {
-  if (!message) {
-    message = document.createElement("p");
-    message.className = "search-message";
-    box.appendChild(message);
+  function setLabel() {
+    input.setAttribute("aria-label", `Search the docs for ${tag()}`);
   }
-  message.textContent = text;
-  message.hidden = !text;
-}
 
-function open(isOpen) {
-  list.hidden = !isOpen || !list.children.length;
-  input.setAttribute("aria-expanded", String(!list.hidden));
-  if (!isOpen) {
-    select(-1);
-    showMessage("");
+  function options() {
+    return [...list.querySelectorAll('[role="option"]')];
   }
-}
 
-function announce(text) {
-  status.textContent = text;
-}
-
-function render(found, tagNow) {
-  const { terms, results, total } = found;
-  list.innerHTML = results
-    .map(
-      (r, i) =>
-        `<li role="option" id="search-opt-${i}" aria-selected="false" class="search-result" ` +
-        `data-href="${escapeHtml(new URL(`${tagNow}/${r.slug}/${r.anchor ? `#${r.anchor}` : ""}`, root).href)}">` +
-        `<span class="search-title">${inlineTitle(r.title)}` +
-        (r.heading ? ` <span class="search-heading">› ${escapeHtml(r.heading)}</span>` : "") +
-        `</span><span class="search-snippet" data-blob="${escapeHtml(r.blob)}"></span></li>`,
-    )
-    .join("");
-  selected = -1;
-  open(true);
-  showMessage(results.length ? "" : "No results");
-  announce(
-    results.length
-      ? `${total} result${total === 1 ? "" : "s"}${total > results.length ? `, showing ${results.length}` : ""}`
-      : "No results",
-  );
-  const mine = seq;
-  for (const el of list.querySelectorAll(".search-snippet")) {
-    snippet(el.dataset.blob, terms)
-      .then((html) => {
-        if (mine === seq) el.innerHTML = html;
-      })
-      .catch(() => {});
+  function select(i) {
+    const opts = options();
+    selected = opts.length ? Math.max(-1, Math.min(i, opts.length - 1)) : -1;
+    opts.forEach((o, k) => o.setAttribute("aria-selected", String(k === selected)));
+    if (selected >= 0) {
+      input.setAttribute("aria-activedescendant", opts[selected].id);
+      opts[selected].scrollIntoView({ block: "nearest" });
+    } else {
+      input.removeAttribute("aria-activedescendant");
+    }
   }
-}
 
-/** Invalidates any search in flight and schedules a new one. */
-function schedule(delay = DEBOUNCE_MS) {
-  seq++;
-  clearTimeout(timer);
-  timer = setTimeout(run, delay);
-}
-
-async function run() {
-  const q = input.value;
-  const mine = seq;
-  setLabel();
-  if (!parseQuery(q).length) {
-    list.innerHTML = "";
-    open(false);
-    announce("");
-    return;
+  function showMessage(text) {
+    if (!message) {
+      message = document.createElement("p");
+      message.className = "search-message";
+      box.appendChild(message);
+    }
+    message.textContent = text;
+    message.hidden = !text;
   }
-  const tagNow = tag();
-  let found;
-  try {
-    found = await search(q, tagNow);
-  } catch (err) {
-    console.warn("search unavailable:", err);
+
+  function open(isOpen) {
+    list.hidden = !isOpen || !list.children.length;
+    input.setAttribute("aria-expanded", String(!list.hidden));
+    if (!isOpen) {
+      select(-1);
+      showMessage("");
+    }
+  }
+
+  function announce(text) {
+    status.textContent = text;
+  }
+
+  function render(found, tagNow) {
+    const { terms, results, total } = found;
+    list.innerHTML = results
+      .map(
+        (r, i) =>
+          `<li role="option" id="search-opt-${i}" aria-selected="false" class="search-result" ` +
+          `data-href="${escapeHtml(new URL(`${tagNow}/${r.slug}/${r.anchor ? `#${r.anchor}` : ""}`, root).href)}">` +
+          `<span class="search-title">${inlineTitle(r.title)}` +
+          (r.heading ? ` <span class="search-heading">› ${escapeHtml(r.heading)}</span>` : "") +
+          `</span><span class="search-snippet" data-blob="${escapeHtml(r.blob)}"></span></li>`,
+      )
+      .join("");
+    selected = -1;
+    open(true);
+    showMessage(results.length ? "" : "No results");
+    announce(
+      results.length
+        ? `${total} result${total === 1 ? "" : "s"}${total > results.length ? `, showing ${results.length}` : ""}`
+        : "No results",
+    );
+    const mine = seq;
+    for (const el of list.querySelectorAll(".search-snippet")) {
+      snippet(el.dataset.blob, terms)
+        .then((html) => {
+          if (mine === seq) el.innerHTML = html;
+        })
+        .catch(() => {});
+    }
+  }
+
+  /** Invalidates any search in flight and schedules a new one. */
+  function schedule(delay = DEBOUNCE_MS) {
+    seq++;
+    clearTimeout(timer);
+    timer = setTimeout(run, delay);
+  }
+
+  async function run() {
+    const q = input.value;
+    const mine = seq;
+    setLabel();
+    if (!parseQuery(q).length) {
+      list.innerHTML = "";
+      open(false);
+      announce("");
+      return;
+    }
+    const tagNow = tag();
+    let found;
+    try {
+      found = await search(q, tagNow);
+    } catch (err) {
+      console.warn("search unavailable:", err);
+      if (mine !== seq) return;
+      list.innerHTML = "";
+      open(false);
+      showMessage(UPDATED);
+      announce(UPDATED);
+      return;
+    }
     if (mine !== seq) return;
-    list.innerHTML = "";
-    open(false);
-    showMessage(UPDATED);
-    announce(UPDATED);
-    return;
+    // The version changed (in-place switch) while searching: the observer has scheduled a rerun.
+    if (tagNow !== tag()) return;
+    render(found, tagNow);
   }
-  if (mine !== seq) return;
-  // The version changed (in-place switch) while searching: the observer has scheduled a rerun.
-  if (tagNow !== tag()) return;
-  render(found, tagNow);
-}
 
-function go(i) {
-  const opt = options()[i];
-  if (opt) location.href = opt.dataset.href;
-}
+  function go(i) {
+    const opt = options()[i];
+    if (opt) {
+      open(false);
+      navigate(new URL(opt.dataset.href));
+    }
+  }
 
-function focusSearch() {
-  box.classList.add("search-expanded");
-  toggle.setAttribute("aria-expanded", "true");
-  input.focus();
-}
+  function focusSearch() {
+    box.classList.add("search-expanded");
+    toggle.setAttribute("aria-expanded", "true");
+    input.focus();
+  }
 
-function collapse() {
-  box.classList.remove("search-expanded");
-  toggle.setAttribute("aria-expanded", "false");
-}
+  function collapse() {
+    box.classList.remove("search-expanded");
+    toggle.setAttribute("aria-expanded", "false");
+  }
 
-function onFocus() {
-  setLabel();
-  if (!indexPromise) {
-    announce("Loading the search index…");
-    loadIndex().then(
-      () => {
-        if (status.textContent === "Loading the search index…") announce("");
-      },
-      () => {},
+  function onFocus() {
+    setLabel();
+    if (!indexPromise) {
+      announce("Loading the search index…");
+      loadIndex().then(
+        () => {
+          if (status.textContent === "Loading the search index…") announce("");
+        },
+        () => {},
+      );
+    }
+    if (list.children.length) open(true);
+  }
+
+  function isEditable(el) {
+    return (
+      el instanceof HTMLInputElement ||
+      el instanceof HTMLTextAreaElement ||
+      el instanceof HTMLSelectElement ||
+      el?.isContentEditable
     );
   }
-  if (list.children.length) open(true);
-}
 
-function isEditable(el) {
-  return (
-    el instanceof HTMLInputElement ||
-    el instanceof HTMLTextAreaElement ||
-    el instanceof HTMLSelectElement ||
-    el?.isContentEditable
-  );
-}
-
-if (box && input && list && status && toggle) {
-  box.hidden = false;
-  input.addEventListener("focus", onFocus);
-  input.addEventListener("input", () => schedule());
-  // An in-place version switch changes body[data-version]: search the new version.
-  new MutationObserver(() => {
-    setLabel();
-    if (input.value) schedule(0);
-  }).observe(document.body, { attributes: true, attributeFilter: ["data-version"] });
-  input.addEventListener("keydown", (e) => {
-    const n = options().length;
-    if (e.key === "ArrowDown") {
-      e.preventDefault();
-      if (list.hidden) open(true);
-      select(selected + 1 >= n ? 0 : selected + 1);
-    } else if (e.key === "ArrowUp") {
-      e.preventDefault();
-      select(selected <= 0 ? n - 1 : selected - 1);
-    } else if (e.key === "Enter") {
-      e.preventDefault();
-      go(selected >= 0 ? selected : 0);
-    } else if (e.key === "Escape") {
-      e.preventDefault();
-      if (!list.hidden) open(false);
-      else {
-        input.value = "";
-        list.innerHTML = "";
-        announce("");
-        collapse();
+  if (box && input && list && status && toggle) {
+    box.hidden = false;
+    input.addEventListener("focus", onFocus);
+    input.addEventListener("input", () => schedule());
+    // An in-place version switch changes body[data-version]: search the new version.
+    const observer = new MutationObserver(() => {
+      setLabel();
+      if (input.value) schedule(0);
+    });
+    observer.observe(document.body, { attributes: true, attributeFilter: ["data-version"] });
+    signal.addEventListener("abort", () => {
+      observer.disconnect();
+      clearTimeout(timer);
+      seq++;
+    }, { once: true });
+    input.addEventListener("keydown", (e) => {
+      const n = options().length;
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        if (list.hidden) open(true);
+        select(selected + 1 >= n ? 0 : selected + 1);
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        select(selected <= 0 ? n - 1 : selected - 1);
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        go(selected >= 0 ? selected : 0);
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        if (!list.hidden) open(false);
+        else {
+          input.value = "";
+          list.innerHTML = "";
+          announce("");
+          collapse();
+        }
       }
-    }
-  });
-  // Keep focus in the field while clicking an option.
-  list.addEventListener("mousedown", (e) => e.preventDefault());
-  list.addEventListener("click", (e) => {
-    const opt = e.target.closest('[role="option"]');
-    if (opt) go(options().indexOf(opt));
-  });
-  list.addEventListener("mousemove", (e) => {
-    const opt = e.target.closest('[role="option"]');
-    if (opt) select(options().indexOf(opt));
-  });
-  box.addEventListener("focusout", (e) => {
-    if (!box.contains(e.relatedTarget)) {
-      open(false);
-      if (!input.value) collapse();
-    }
-  });
-  toggle.addEventListener("click", () => {
-    if (box.classList.contains("search-expanded")) collapse();
-    else focusSearch();
-  });
-  document.addEventListener("keydown", (e) => {
-    if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
-    if (isEditable(document.activeElement)) return;
-    e.preventDefault();
-    focusSearch();
-  });
+    });
+    // Keep focus in the field while clicking an option.
+    list.addEventListener("mousedown", (e) => e.preventDefault());
+    list.addEventListener("click", (e) => {
+      const opt = e.target.closest('[role="option"]');
+      if (opt) go(options().indexOf(opt));
+    });
+    list.addEventListener("mousemove", (e) => {
+      const opt = e.target.closest('[role="option"]');
+      if (opt) select(options().indexOf(opt));
+    });
+    box.addEventListener("focusout", (e) => {
+      if (!box.contains(e.relatedTarget)) {
+        open(false);
+        if (!input.value) collapse();
+      }
+    });
+    toggle.addEventListener("click", () => {
+      if (box.classList.contains("search-expanded")) collapse();
+      else focusSearch();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (isEditable(document.activeElement)) return;
+      e.preventDefault();
+      focusSearch();
+    }, { signal });
+  }
 }
