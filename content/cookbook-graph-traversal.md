@@ -122,21 +122,33 @@ rules it needs even if they appear elsewhere on this page.
            [:bob   :reports-to :vp]
            [:carol :reports-to :alice]
            [:dave  :reports-to :bob]
-           [:vp    :reports-to :ceo]])
+           [:vp    :reports-to :ceo]
+           [:vp    :title "VP"]
+           [:ceo   :title "CEO"]])
 
 (rule [(ancestor ?person ?anc) [?person :reports-to ?anc]])
 (rule [(ancestor ?person ?anc) [?person :reports-to ?mid] (ancestor ?mid ?anc)])
 
-(query [:find ?common
+(query [:find ?title
         :where (ancestor :carol ?common)
-               (ancestor :dave ?common)])
-;; => :vp, :ceo (shared ancestors of both)
+               (ancestor :dave ?common)
+               [?common :title ?title]])
+;; => "VP", "CEO"
 ```
 
-**Notes:**
-- Result includes all shared ancestors, not just the nearest common ancestor (LCA)
-- To find only the LCA: add `(not-join [?common] (ancestor :carol ?closer) (ancestor :dave ?closer) (ancestor ?closer ?common))` — complex but expressible
-- The two `ancestor` sub-queries are independent; Minigraf evaluates each and intersects
+To find the lowest common ancestor, discard a shared manager if another shared manager reports to them, directly or indirectly. The VP reports to the CEO, so only the VP survives.
+
+```datalog
+(query [:find ?title
+        :where (ancestor :carol ?common)
+               (ancestor :dave ?common)
+               [?common :title ?title]
+               (not-join [?common]
+                 (ancestor :carol ?closer)
+                 (ancestor :dave ?closer)
+                 (ancestor ?closer ?common))])
+;; => "VP"
+```
 
 ---
 
