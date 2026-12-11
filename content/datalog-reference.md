@@ -398,8 +398,9 @@ the transaction usable.
 | `API-029` | `execute_with` command is neither query nor update |
 
 Other errors include `API-022` (missing binding), `API-023` (`:where` attribute
-slot), `API-024` (wrong binding type), `PRS-115` (negative work/write cap), `QRY-012`
-(memory), and `API-019` (invalid assertion window). Plain `execute` does not fill
+slot), `API-024` (wrong binding type, including a non-integer work/write cap
+binding), `PRS-115` (negative or non-integer cap literal, or negative integer cap
+binding), `QRY-012` (memory), and `API-019` (invalid assertion window). Plain `execute` does not fill
 slots (`API-010`). `Minigraf::query(update)` returns `API-012`; read-only autocommit
 returns `API-014`. See the [Error Reference](error-reference) for individual codes
 and storage failures.
@@ -1914,7 +1915,7 @@ fn main() -> Result<(), minigraf::MinigrafError> {
 `OwnedWriteTransaction::execute_with` has the same contract and may run on any
 thread. A callback that reenters the database receives `INT-001`; a poisoned write
 lock returns `API-001`. See the
-[Rust API](https://docs.rs/minigraf/latest/minigraf/db/struct.WriteTransaction.html#method.execute_with)
+[Rust API](https://docs.rs/minigraf/^3.0.0-alpha/minigraf/db/struct.WriteTransaction.html#method.execute_with)
 for the shared contract and executable example.
 <!-- @end -->
 

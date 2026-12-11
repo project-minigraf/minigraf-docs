@@ -693,12 +693,6 @@ compiled for WASI, with `WriteTransaction::incoming_refs` or
 `OwnedWriteTransaction::incoming_refs`, or a transaction-capable binding above.
 <!-- @end -->
 
----
-
-← [Bitemporal Modeling](cookbook-bitemporal-modeling) | [Home →](home)
-
-Reference: [Prepared queries](datalog-reference#prepared-statements-rust-api), [Bi-temporal queries](datalog-reference#bi-temporal-queries), [Use Cases](use-cases)
-
 <!-- @since v3.0.0 -->
 ## Cascade delete with update
 
@@ -799,3 +793,9 @@ elapsed-time or total-memory limits; lazy staged-read catch-up is uncharged.
 Storage failures can fail the handle, so do not retry those as budget failures.
 See [update budgets and atomicity](datalog-reference#work-writes-and-memory).
 <!-- @end -->
+
+---
+
+← [Bitemporal Modeling](cookbook-bitemporal-modeling) | [Home →](home)
+
+Reference: [Prepared queries](datalog-reference#prepared-statements-rust-api), [Bi-temporal queries](datalog-reference#bi-temporal-queries), [Use Cases](use-cases)

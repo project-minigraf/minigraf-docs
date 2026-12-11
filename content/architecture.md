@@ -429,8 +429,27 @@ A WAL created after a later checkpoint than the file holds, as when a backup of 
 Queries inside a `WriteTransaction` read the committed indexes and uncheckpointed facts with the transaction's staged facts, or, once it is large, its working trees; they do not copy the database.
 <!-- @end -->
 
+CRC32-protected entries ensure partial writes (from crashes) are safely discarded. Every WAL write is followed by a flush to disk, controlled by `OpenOptions::synchronous` (see [Performance Tuning](performance-tuning#configuration-knobs)):
+
+- **`SyncMode::Full`** (default) — `fdatasync` after every entry. Matches Minigraf's original always-fsync behavior; every committed `transact`/`retract` is durable immediately.
+- **`SyncMode::Normal`** — no per-write flush. Entries are still `write_all()`'d (safe across an ordinary process crash) but not forced to disk until the next checkpoint (auto-threshold, explicit `checkpoint()`, or clean close). Data written since the last checkpoint is lost only on OS crash or power loss, not process death. Intended for bulk loaders that can safely re-run from a checkpoint position they recorded.
+
+`checkpoint()` itself always fsyncs the main `.graph` file regardless of `synchronous` — it remains the hard durability boundary in both modes.
+
+<!-- @since v3.0.0-alpha -->
+The WAL writer keeps no mode: each entry is appended with its transaction's, which is `OpenOptions::synchronous` unless a `WriteTransaction` was begun with `begin_write_with(TxOptions::new().synchronous(..))`. One WAL can therefore hold synced and unsynced entries; a `Full` append syncs the whole file, earlier `Normal` entries included. A large transaction's WAL guard header is always synced.
+<!-- @end -->
+
+<!-- @since v2.0.5 -->
+When opening a database for writing, Minigraf truncates the WAL after the last valid entry and syncs it before appending anything. WAL replay always reaches entries appended after that point. After a failed WAL write or sync, later writes through that handle fail with `WAL-007` until the database is reopened or a `checkpoint()` succeeds. The transaction whose write failed is not applied; after a reopen it is there in full or not at all.
+<!-- @end -->
+
+<!-- @since v3.0.0-alpha -->
+A checkpoint that fails after it may have written (a failed write, a full disk, a failed `fsync`) is never retried on the same handle: after a failed `fsync` the kernel may have dropped the written pages, and the checkpoint's meta page may have reached the disk anyway. Every later write, checkpoint and index rebuild through the handle fails with `STG-046`, queries keep working, and the close-time checkpoint is skipped. Reopening recovers every committed transaction from the WAL.
+<!-- @end -->
+
 <!-- @since v3.0.0 -->
-### Derived writes and staged reads
+## Derived writes and staged reads
 
 A small transaction keeps an append-only staged fact buffer. Staging remains a
 push, with scalar-Ref positions maintained separately for `incoming_refs`.
@@ -459,26 +478,6 @@ are bounded in entries by work, not bytes. Pending/staged same-attribute value
 probes may inspect that attribute's pending/staged facts
 ([#762](https://github.com/project-minigraf/minigraf/issues/762)); durable and
 large working-tree value probes remain target-local.
-<!-- @end -->
-
-
-CRC32-protected entries ensure partial writes (from crashes) are safely discarded. Every WAL write is followed by a flush to disk, controlled by `OpenOptions::synchronous` (see [Performance Tuning](performance-tuning#configuration-knobs)):
-
-- **`SyncMode::Full`** (default) — `fdatasync` after every entry. Matches Minigraf's original always-fsync behavior; every committed `transact`/`retract` is durable immediately.
-- **`SyncMode::Normal`** — no per-write flush. Entries are still `write_all()`'d (safe across an ordinary process crash) but not forced to disk until the next checkpoint (auto-threshold, explicit `checkpoint()`, or clean close). Data written since the last checkpoint is lost only on OS crash or power loss, not process death. Intended for bulk loaders that can safely re-run from a checkpoint position they recorded.
-
-`checkpoint()` itself always fsyncs the main `.graph` file regardless of `synchronous` — it remains the hard durability boundary in both modes.
-
-<!-- @since v3.0.0-alpha -->
-The WAL writer keeps no mode: each entry is appended with its transaction's, which is `OpenOptions::synchronous` unless a `WriteTransaction` was begun with `begin_write_with(TxOptions::new().synchronous(..))`. One WAL can therefore hold synced and unsynced entries; a `Full` append syncs the whole file, earlier `Normal` entries included. A large transaction's WAL guard header is always synced.
-<!-- @end -->
-
-<!-- @since v2.0.5 -->
-When opening a database for writing, Minigraf truncates the WAL after the last valid entry and syncs it before appending anything. WAL replay always reaches entries appended after that point. After a failed WAL write or sync, later writes through that handle fail with `WAL-007` until the database is reopened or a `checkpoint()` succeeds. The transaction whose write failed is not applied; after a reopen it is there in full or not at all.
-<!-- @end -->
-
-<!-- @since v3.0.0-alpha -->
-A checkpoint that fails after it may have written (a failed write, a full disk, a failed `fsync`) is never retried on the same handle: after a failed `fsync` the kernel may have dropped the written pages, and the checkpoint's meta page may have reached the disk anyway. Every later write, checkpoint and index rebuild through the handle fails with `STG-046`, queries keep working, and the close-time checkpoint is skipped. Reopening recovers every committed transaction from the WAL.
 <!-- @end -->
 
 ---
