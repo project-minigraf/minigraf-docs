@@ -429,6 +429,39 @@ A WAL created after a later checkpoint than the file holds, as when a backup of 
 Queries inside a `WriteTransaction` read the committed indexes and uncheckpointed facts with the transaction's staged facts, or, once it is large, its working trees; they do not copy the database.
 <!-- @end -->
 
+<!-- @since v3.0.0 -->
+### Derived writes and staged reads
+
+A small transaction keeps an append-only staged fact buffer. Staging remains a
+push, with scalar-Ref positions maintained separately for `incoming_refs`.
+A lazy staged read cache builds query indexes only when needed: the first read
+after staging indexes the suffix added since the last read, and repeated reads
+reuse that cache. Retained snapshots keep their captured prefix even when later
+reads extend the indexes. Rollback resets the cache; promotion moves reads to
+large-transaction working trees.
+
+This query cache is separate from incoming-reference `RefPositions`, which indexes
+scalar Ref targets during staging and supports target-local incoming-link lookup.
+An `incoming_refs` lookup does not need to populate the staged query cache.
+
+An [update](datalog-reference#update) discovers and validates its entire delta
+against one pre-statement view before applying it. A shared work counter is
+attached to discovery across operators, rewound subplans and recursive rounds;
+ordinary queries carry no counter. It charges inspected stored versions,
+intermediate candidates, dictionary enumeration and template attempts. Applying
+the accepted delta, promotion and commit are outside this counter.
+
+Lazy cache catch-up is also outside both the work counter and query byte meter:
+one update can make one unbudgeted pass over the newly staged suffix. Discovery
+scans after catch-up remain charged. Query memory estimates retained operator,
+binding, delta and deduplication state, not total memory; discovery temporaries
+are bounded in entries by work, not bytes. Pending/staged same-attribute value
+probes may inspect that attribute's pending/staged facts
+([#762](https://github.com/project-minigraf/minigraf/issues/762)); durable and
+large working-tree value probes remain target-local.
+<!-- @end -->
+
+
 CRC32-protected entries ensure partial writes (from crashes) are safely discarded. Every WAL write is followed by a flush to disk, controlled by `OpenOptions::synchronous` (see [Performance Tuning](performance-tuning#configuration-knobs)):
 
 - **`SyncMode::Full`** (default) — `fdatasync` after every entry. Matches Minigraf's original always-fsync behavior; every committed `transact`/`retract` is durable immediately.
