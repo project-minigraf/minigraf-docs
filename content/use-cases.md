@@ -998,3 +998,15 @@ The browser differs in three ways. `beginWrite()` takes no options. There is no 
 
 The WASI package (`@minigraf/wasi`) is the REPL, not a library: every command it reads commits on its own, and a command that fails leaves the ones before it committed. It has no explicit transactions or incoming-reference lookup. Use Rust compiled for WASI or a binding with transactions if you need to look up incoming references before deleting an entity.
 <!-- @end -->
+
+<!-- @since v3.0.0 -->
+These write transactions also run bounded `update` statements through `execute`
+and typed queries/updates through `execute_with` / `executeWith` (C:
+`minigraf_tx_execute_with`). Both work and write budgets are mandatory. Nothing
+is staged on a failed update; earlier statements stay, and the transaction can
+retry. Typed execution follows the same `INT-001` reentry and `API-018` finished
+handle rules. Browser execution is synchronous in IndexedDB and OPFS modes;
+commit remains asynchronous. See [typed examples in every binding](datalog-reference#typed-updates-in-the-bindings).
+The WASI auto-commit REPL rejects updates with `API-028`; use Rust compiled for
+WASI or a transaction-capable binding.
+<!-- @end -->

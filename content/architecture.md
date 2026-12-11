@@ -451,6 +451,14 @@ A checkpoint that fails after it may have written (a failed write, a full disk, 
 <!-- @since v3.0.0 -->
 ## Derived writes and staged reads
 
+Rust and native binding write transactions run literal updates through `execute`
+and typed queries/updates through `execute_with` (or the binding's spelling).
+Browser `BrowserWriteTransaction.executeWith` uses the same discovery and
+validation path, with synchronous staging and persistence only at commit.
+IndexedDB and OPFS support the same update contract; the browser has no WAL
+or large-transaction promotion. The WASI package's auto-commit REPL has no
+transaction handle and rejects updates with `API-028`.
+
 A small transaction keeps an append-only staged fact buffer. Staging remains a
 push, with scalar-Ref positions maintained separately for `incoming_refs`.
 A lazy staged read cache builds query indexes only when needed: the first read
