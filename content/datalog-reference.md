@@ -267,7 +267,7 @@ All interaction goes through `db.execute(string)` or the interactive REPL.
 <!-- @end -->
 <!-- @since v3.0.0 -->
 Use `db.execute(string)` or the REPL for the commands below, except `update`,
-which requires an explicit native Rust write transaction.
+which requires an explicit write transaction in Rust or a binding.
 <!-- @end -->
 
 
@@ -290,12 +290,13 @@ which requires an explicit native Rust write transaction.
 ## Update
 
 `update` derives writes from one pre-statement view, including earlier statements
-in the transaction, never its own writes. Use native Rust `WriteTransaction` or
-`OwnedWriteTransaction`: `execute` runs unslotted updates; `execute_with` accepts
-queries and updates with typed bindings. Success is `QueryResult::Ok`, staged
-until `commit()`. This command is not available in the REPL, browser console or
-language bindings; binding support follows in
-[#1015](https://github.com/project-minigraf/minigraf/issues/1015).
+in the transaction, never its own writes. Use Rust `WriteTransaction` or
+`OwnedWriteTransaction`, or a write transaction in Python, JVM/Android, Swift,
+Node.js, C or the browser. `execute` runs unslotted updates; typed transaction
+methods accept queries and updates with bindings. Success is `QueryResult::Ok`
+in Rust and `{"ok":true}` JSON in bindings, staged until commit. Database-level
+`execute`, prepared entry points and the auto-commit REPL reject updates with
+`API-028`. See [typed transaction calls](#typed-transaction-calls) for examples.
 
 ### Sections and templates
 
@@ -394,7 +395,7 @@ the transaction usable.
 | `QRY-018` | Exact triple asserted and retracted |
 | `QRY-019` | Registered callback in match or called rule |
 | `QRY-020` | Invalid instantiated entity, attribute or value |
-| `API-028` | Update unavailable through autocommit, prepare, REPL or browser |
+| `API-028` | Update unavailable through database/autocommit, prepared entry points or the REPL |
 | `API-029` | `execute_with` command is neither query nor update |
 
 Other errors include `API-022` (missing binding), `API-023` (`:where` attribute
@@ -1593,7 +1594,7 @@ edges, bind the edge value to its own variable, guard it, then compare:
 `[?c :reply-of ?edge] [(ref? ?edge)] [(= ?edge ?p)]`. The
 [bounded cascade recipe](cookbook-application-workflows#cascade-delete-with-update)
 executes this idiom. These are ordinary predicates usable in queries, rules and
-prepared queries; predicate support does not imply binding support for `update`.
+prepared queries, including in bindings and the browser.
 <!-- @end -->
 
 
@@ -1917,6 +1918,164 @@ thread. A callback that reenters the database receives `INT-001`; a poisoned wri
 lock returns `API-001`. See the
 [Rust API](https://docs.rs/minigraf/^3.0.0-alpha/minigraf/db/struct.WriteTransaction.html#method.execute_with)
 for the shared contract and executable example.
+
+## Binding Transactions
+
+### Typed updates in the bindings
+
+Each example uses the binding's existing prepared-query values. The attribute
+slot is a Keyword; the two budget slots are integers. With three draft tasks,
+the update returns `{"ok":true}` and the typed query returns three `:ready`
+values. These calls parse each statement, read earlier staging and leave all
+changes staged until an explicit commit. On failure nothing is staged by that
+statement; earlier statements stay, so a corrected retry can succeed.
+
+**Python** — mapping and keyword arguments share the prepared-query conversion;
+keyword arguments override the mapping:
+
+```python
+import json
+import minigraf
+
+UPDATE = """(update [:where [?e :task/status :draft]
+    :retract [[?e :task/status :draft]] :assert [[?e $attr $next]]
+    :max-work $work :max-writes $writes])"""
+BINDINGS = dict(attr=minigraf.Value.KEYWORD(":task/status"),
+                next=minigraf.Value.KEYWORD(":ready"), work=1000, writes=6)
+
+db = minigraf.open("updates.graph")
+with db.begin_write() as tx:
+    tx.execute("(transact [[:a :task/status :draft] [:b :task/status :draft] [:c :task/status :draft]])")
+    assert json.loads(tx.execute_with(UPDATE, BINDINGS, writes=6)) == {"ok": True}
+    result = tx.execute_with("(query [:find ?s :where [?e :task/status ?s] [(= ?s $wanted)]])",
+                             wanted=minigraf.Value.KEYWORD(":ready"))
+    assert json.loads(result)["results"] == [[":ready"]] * 3
+    tx.commit()
+```
+
+**Kotlin (JVM and Android)** — with an open `MiniGrafDb` named `db` and
+`io.github.project_minigraf.minigraf.*` imported, the same vararg call works
+on both platforms:
+
+```kotlin
+val update = """(update [:where [?e :task/status :draft]
+    :retract [[?e :task/status :draft]] :assert [[?e ${'$'}attr ${'$'}next]]
+    :max-work ${'$'}work :max-writes ${'$'}writes])"""
+db.beginWrite().use { tx ->
+    tx.execute("(transact [[:a :task/status :draft] [:b :task/status :draft] [:c :task/status :draft]])")
+    tx.executeWith(update, "attr" to MiniGrafValue.Keyword(":task/status"),
+        "next" to MiniGrafValue.Keyword(":ready"), "work" to 1000L, "writes" to 6L)
+    tx.executeWith(
+        "(query [:find ?s :where [?e :task/status ?s] [(= ?s ${'$'}wanted)]])",
+        mapOf("wanted" to MiniGrafBindValue.Value(MiniGrafValue.Keyword(":ready"))))
+    tx.commit()
+}
+```
+
+**Swift** — with `MinigrafKit` imported and an open `MiniGrafDb` named `db`:
+
+```swift
+let update = """
+    (update [:where [?e :task/status :draft]
+        :retract [[?e :task/status :draft]] :assert [[?e $attr $next]]
+        :max-work $work :max-writes $writes])
+    """
+let bindings: [String: (any MinigrafBindable)?] = [
+    "attr": MiniGrafValue.keyword(value: ":task/status"),
+    "next": MiniGrafValue.keyword(value: ":ready"), "work": 1000, "writes": 6,
+]
+try db.withWriteTransaction { tx in
+    _ = try tx.execute(datalog: "(transact [[:a :task/status :draft] [:b :task/status :draft] [:c :task/status :draft]])")
+    _ = try tx.executeWith(update, bindings)
+    _ = try tx.executeWith("(query [:find ?s :where [?e :task/status ?s] [(= ?s $wanted)]])",
+        ["wanted": MiniGrafValue.keyword(value: ":ready")])
+    try tx.commit()
+}
+```
+
+Python `with`, Kotlin `use` and Swift `withWriteTransaction` roll back on scope
+exit unless explicitly committed.
+
+**Node.js** — with an open `MiniGrafDb` named `db`; both methods return JSON strings:
+
+```js
+const UPDATE = `(update [:where [?e :task/status :draft]
+  :retract [[?e $attr :draft]] :assert [[?e $attr $status]]
+  :max-work $work :max-writes $writes])`
+const bindings = {
+  attr: { type: 'keyword', value: ':task/status' },
+  status: { type: 'keyword', value: ':ready' },
+  work: 1000,
+  writes: 6
+}
+const tx = db.beginWrite({ chunkFacts: 2 })
+try {
+  tx.execute('(transact [[:a :task/status :draft] [:b :task/status :draft] [:c :task/status :draft]])')
+  tx.executeWith(UPDATE, bindings)
+  const ready = JSON.parse(tx.executeWith('(query [:find ?s :where [?e :task/status $status] [?e :task/status ?s] [(keyword? ?s)]])', bindings)).results
+  tx.commit()
+} finally {
+  tx.rollback()
+}
+```
+
+**C** — after staging the three draft tasks in an open `MiniGrafTx *tx`,
+pass the existing JSON bind forms. A successful call clears the transaction's
+last error; `NULL` bindings mean an empty map. The caller owns the result:
+
+```c
+const char *update_statement =
+    "(update [:where [?e :task/status :draft]"
+    " :retract [[?e $attr :draft]] :assert [[?e $attr $status]]"
+    " :max-work $work :max-writes $writes])";
+const char *update_bindings =
+    "{\"attr\":{\"type\":\"keyword\",\"value\":\":task/status\"},"
+    "\"status\":{\"type\":\"keyword\",\"value\":\":ready\"},\"work\":1000,\"writes\":6}";
+char *result = minigraf_tx_execute_with(tx, update_statement, update_bindings);
+if (result == NULL) {
+    fprintf(stderr, "%s\n", minigraf_tx_last_error(tx));
+} else {
+    puts(result);
+    minigraf_string_free(result);
+}
+```
+
+The update remains staged; call `minigraf_tx_commit(tx)` to persist it, or
+`minigraf_tx_rollback(tx)` to discard it, and release the handle with
+`minigraf_tx_free(tx)`.
+
+**Browser** — with an open `BrowserDb` named `db` (IndexedDB on the main thread,
+or OPFS in a dedicated worker). Typed execution is synchronous; commit returns
+a Promise:
+
+```js
+const UPDATE = `(update [:where [?e :task/status :draft]
+  :retract [[?e :task/status :draft]] :assert [[?e $attribute $status]]
+  :max-work $work :max-writes $writes])`
+const bindings = {
+  attribute: { type: 'keyword', value: ':task/status' },
+  status: { type: 'keyword', value: ':ready' },
+  work: 1000,
+  writes: 6,
+}
+
+const tx = db.beginWrite()
+tx.execute('(transact [[:a :task/status :draft] [:b :task/status :draft] [:c :task/status :draft]])')
+const result = tx.executeWith(UPDATE, bindings)
+const ready = JSON.parse(tx.executeWith(
+  '(query [:find ?s :where [?e :task/status ?s] [(= ?s $wanted)] [(keyword? ?s)]])',
+  { wanted: { type: 'keyword', value: ':ready' } },
+)).results
+await tx.commit()
+```
+
+The same lifecycle checks apply to typed execution: reentry from a callback
+(or a JavaScript binding getter) is `INT-001`, and a finished or closed handle
+is `API-018`, before binding conversion. Both budgets are mandatory; an
+attribute slot needs a Keyword, while budget slots need nonnegative integers.
+The [update errors](#atomicity-and-errors) and atomicity contract are shared with Rust.
+The WASI npm package is the auto-commit REPL and cannot run updates (`API-028`);
+use Rust compiled for WASI or a transaction-capable binding instead.
 <!-- @end -->
 
 ---

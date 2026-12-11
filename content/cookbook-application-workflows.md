@@ -697,11 +697,12 @@ compiled for WASI, with `WriteTransaction::incoming_refs` or
 ## Cascade delete with update
 
 Use `update` when the cascade follows known attributes and rules and the database
-should derive the whole delta inside one Rust write transaction. Use
+should derive the whole delta inside one write transaction. Use
 [`incoming_refs`](#bounded-incoming-reference-discovery) when discovering Ref links
 on **every** attribute: it ignores valid time and returns a bounded complete list
 for the application to process. Neither API enforces referential integrity.
-Language bindings do not expose `update` yet (#1015); this recipe is Rust only.
+Rust, Python, JVM/Android, Swift, Node.js, C and browser write transactions
+support this operation; database-level calls and the WASI REPL do not.
 
 The recursive `reach` rule below selects the root message and message descendants
 connected by scalar Ref `:reply-of` edges. Each edge gets its own `?edge` variable,
@@ -784,6 +785,66 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     assert!(results == expected, "cascade must preserve exactly the six listed facts");
     Ok(())
 }
+```
+
+### Python variant
+
+This runs the same expired fixture and Ref-guarded rules through the Python
+binding. `Entity(root)` binds the root as an entity rather than a String;
+explicit commit persists the deletion. The assertion checks all six remaining
+facts, including the out-of-scope `:mentions` link:
+
+```python
+import json
+import uuid
+import minigraf
+
+root = uuid.uuid5(uuid.NAMESPACE_OID, ":root")
+child = uuid.uuid5(uuid.NAMESPACE_OID, ":child")
+db = minigraf.MiniGrafDb.open_in_memory()
+db.execute(f'''(transact {{:valid-from "2000-01-01" :valid-to "2001-01-01"}} [
+    [:root :kind :message] [:root :text "post"]
+    [:child :kind :message] [:child :reply-of #uuid "{root}"]
+    [:leaf :kind :message] [:leaf :reply-of #uuid "{child}"]
+    [:alias :kind :message] [:alias :reply-of :root]
+    [:fan :likes #uuid "{root}"] [:fan :likes :root]
+    [:tag :tags #uuid "{child}"] [:tag :tags :child]
+    [:outside :text "unrelated"]
+    [:audit :mentions #uuid "{root}"]])''')
+db.execute("(rule [(reach ?p ?p) [?p :kind :message]])")
+db.execute("""(rule [(reach ?p ?m) [?p :kind :message]
+    [?c :reply-of ?edge] [(ref? ?edge)] [(= ?edge ?p)]
+    (reach ?c ?m)])""")
+with db.begin_write() as tx:
+    result = tx.execute_with(
+        """(update [:where (reach $root ?m)
+            (or
+                (and [?m ?a ?v] [(ref? ?m)] [?e :kind :message] [(= ?e ?m)])
+                (and [?e :likes ?v] [(ref? ?v)] [(= ?v ?m)]
+                     [?e ?a ?v] [(= ?a :likes)])
+                (and [?e :tags ?v] [(ref? ?v)] [(= ?v ?m)]
+                     [?e ?a ?v] [(= ?a :tags)]))
+            :retract [[?e ?a ?v]] :any-valid-time
+            :max-work 10000 :max-writes 100])""",
+        root=minigraf.Entity(root),
+    )
+    assert json.loads(result) == {"ok": True}
+    tx.commit()
+remaining = json.loads(db.execute(
+    "(query [:find ?e ?a ?v :where [?e ?a ?v] :any-valid-time])"
+))["results"]
+expected = [
+    [str(uuid.uuid5(uuid.NAMESPACE_OID, entity)), attribute, value]
+    for entity, attribute, value in [
+        (":alias", ":kind", ":message"),
+        (":alias", ":reply-of", ":root"),
+        (":fan", ":likes", ":root"),
+        (":tag", ":tags", ":child"),
+        (":outside", ":text", "unrelated"),
+        (":audit", ":mentions", str(root)),
+    ]
+]
+assert sorted(remaining) == sorted(expected)
 ```
 
 `QRY-016` (work) or `QRY-017` (writes) means no part of this update was staged.
