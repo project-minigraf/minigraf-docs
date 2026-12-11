@@ -243,9 +243,18 @@ A `:find` variable that no `:where` clause binds is not rejected: the query retu
 
 ### Bind slots in attribute position
 
+<!-- @until v3.0.0 -->
 `$slot` is not permitted in the **attribute** position of a pattern when the query is
 used with `db.prepare()`. The query optimizer selects an index based on the attribute at
 prepare time and cannot handle a parameterised attribute.
+<!-- @end -->
+<!-- @since v3.0.0 -->
+A `$slot` in a `:where` pattern's attribute position is rejected with `API-023`,
+by both `prepare` and transaction `execute_with`. An [update](#update) template's
+attribute position accepts a slot bound to `BindValue::Val(Value::Keyword(...))`;
+it must name a real attribute, not a pseudo-attribute.
+<!-- @end -->
+
 
 ---
 
@@ -253,7 +262,14 @@ Minigraf uses a Datalog dialect with EDN (Extensible Data Notation) syntax, insp
 
 ## Commands
 
+<!-- @until v3.0.0 -->
 All interaction goes through `db.execute(string)` or the interactive REPL.
+<!-- @end -->
+<!-- @since v3.0.0 -->
+Use `db.execute(string)` or the REPL for the commands below, except `update`,
+which requires an explicit native Rust write transaction.
+<!-- @end -->
+
 
 ```
 (transact [ facts... ])                    — assert facts
@@ -263,7 +279,132 @@ All interaction goes through `db.execute(string)` or the interactive REPL.
 (rule [ (head args) body-clauses... ])     — define recursive rule
 ```
 
+<!-- @since v3.0.0 -->
+- `update` derives bounded assertions and retractions from a transaction-local
+  match; see [Update](#update) and [typed transaction calls](#typed-transaction-calls).
+<!-- @end -->
+
 ---
+
+<!-- @since v3.0.0 -->
+## Update
+
+`update` derives writes from one pre-statement view, including earlier statements
+in the transaction, never its own writes. Use native Rust `WriteTransaction` or
+`OwnedWriteTransaction`: `execute` runs unslotted updates; `execute_with` accepts
+queries and updates with typed bindings. Success is `QueryResult::Ok`, staged
+until `commit()`. This command is not available in the REPL, browser console or
+language bindings; binding support follows in
+[#1015](https://github.com/project-minigraf/minigraf/issues/1015).
+
+### Sections and templates
+
+The form is `(update [...])`. `:where`, `:max-work` and `:max-writes` are required,
+as is at least one template in `:assert` or `:retract`. Each section appears at
+most once. Optional sections are `:valid-at`, `:any-valid-time`, `:valid-from`,
+`:valid-to`, `:query-memory-limit`, `:max-derived-facts` and `:max-iterations`.
+Query output sections (`:find`, `:with`, `:distinct`, `:order-by`, `:limit`,
+`:offset`) and `:as-of` / `:max-results` are not accepted. `:where` accepts normal
+patterns, built-in expressions, rules, negation and disjunction; registered
+callbacks are rejected, including through rules (`QRY-019`). See the generated
+[Grammar](grammar) for the formal syntax.
+
+Templates are vectors of exactly `[E A V]`, without per-fact valid-time maps.
+Every template variable must be bound in the outer `:where` scope. Stored value
+types are preserved. Entities resolve to Refs or Keywords. Attributes resolve
+to real Keywords: constants, slots bound to `Val(Value::Keyword(...))`, or
+variables, including ones bound to Keywords in value positions. Pseudo-attributes
+are rejected (`QRY-020`); `:where` attribute slots remain `API-023`.
+
+Exact duplicate triples collapse. A triple appearing in both assertions and
+retractions fails with `QRY-018`; this takes precedence over `QRY-017`, because
+the write count is checked after discovery. Work, memory or other discovery
+errors can still stop discovery first. There is no implicit replacement: retract
+the old value and assert the new one. Asserting an existing triple creates history
+as `transact` does.
+
+For a transaction containing `[:task :status :draft]`, this mixed update leaves
+only `[:task :status :ready]`. Run it through `tx.execute`, not the console:
+
+```datalog
+(update [:where [?e :status :draft]
+         :retract [[?e :status :draft]] :assert [[?e :status :ready]]
+         :max-work 100 :max-writes 2])
+```
+
+Retractions withdraw whole triples. Assertion windows come from statement-level
+`:valid-from` / `:valid-to` (UTC timestamp strings or `Timestamp` slots), defaulting
+to transaction time / forever. `:valid-at` / `:any-valid-time` select matched data
+only; they neither set nor close assertion windows. An empty match stages nothing;
+an otherwise empty transaction takes no transaction count.
+
+### Work, writes and memory
+
+The required budgets take non-negative integers, or slots bound to
+`BindValue::Val(Value::Integer(n))` with `n >= 0`. Zero is a real limit:
+`:max-work 0` may succeed if discovery inspects nothing, but an empty match may
+still exhaust work; `:max-writes 0` permits only an empty delta.
+
+`:max-work` counts inspected stored versions (including dead versions, lookahead,
+setup and cost probes), examined intermediate candidates (including rejections
+and repeated probes), dictionary enumeration entries and template attempts before
+deduplication. One counter covers all operators, rewound subplans and recursive
+rounds. Index routing, exact dictionary lookups, fixed prefix-end probes,
+application of the accepted delta, promotion and commit are excluded. Counts may
+differ by plan, representation and release; this is not a time, CPU or I/O limit.
+
+Lazy staged-read catch-up is uncharged transaction maintenance: a first read may
+make one unbudgeted pass over facts staged since the last read, outside both work
+and the byte meter. Repeated reads reuse the cache; discovery scans remain charged.
+Pending/staged value probes may inspect all pending/staged facts of that attribute
+([#762](https://github.com/project-minigraf/minigraf/issues/762)); durable and large
+working-tree probes remain target-local. See [staged reads](architecture#derived-writes-and-staged-reads).
+
+`:max-writes` counts distinct assertions plus retractions after exact-triple
+deduplication, including absent retractions. It is checked after discovery, so it
+is neither an early-stop nor a memory bound.
+
+`:query-memory-limit` uses the database limit if omitted (unlimited by default).
+It estimates retained operator state, bindings, delta and deduplication state,
+not total memory. Discovery temporaries are bounded in entries by charged work,
+not bytes; payload sizes, simultaneous representations, container overhead and
+fixed-batch exclusions also matter. Already-resident staging indexes and working
+trees are not query memory. Optional `:query-memory-limit`, `:max-derived-facts`
+and `:max-iterations` obey `OpenOptions::allow_overrides` (`API-025` if disallowed).
+The required work/write budgets are not overrides. The default override list
+excludes `:query-memory-limit`.
+
+### Atomicity and errors
+
+Parse, binding, validation and discovery errors stage no fact effects; lazy
+read-cache catch-up may still have occurred. Storage failures during application,
+promotion or finalization retain failed-handle semantics: a failed handle refuses
+commit, rollback remains available, and no partial statement is committed.
+Successful statements are staged until commit. Do not assume every error leaves
+the transaction usable.
+
+| Code | Meaning |
+|---|---|
+| `PRS-126` | Unsupported update syntax or section |
+| `PRS-127` | Required section missing, section repeated, or no templates |
+| `PRS-128` | Template is not exactly `[E A V]` |
+| `PRS-129` | Template variable is not bound in outer `:where` |
+| `QRY-016` | Work exhausted |
+| `QRY-017` | Distinct write count exceeded |
+| `QRY-018` | Exact triple asserted and retracted |
+| `QRY-019` | Registered callback in match or called rule |
+| `QRY-020` | Invalid instantiated entity, attribute or value |
+| `API-028` | Update unavailable through autocommit, prepare, REPL or browser |
+| `API-029` | `execute_with` command is neither query nor update |
+
+Other errors include `API-022` (missing binding), `API-023` (`:where` attribute
+slot), `API-024` (wrong binding type, including a non-integer work/write cap
+binding), `PRS-115` (negative or non-integer cap literal, or negative integer cap
+binding), `QRY-012` (memory), and `API-019` (invalid assertion window). Plain `execute` does not fill
+slots (`API-010`). `Minigraf::query(update)` returns `API-012`; read-only autocommit
+returns `API-014`. See the [Error Reference](error-reference) for individual codes
+and storage failures.
+<!-- @end -->
 
 ## Facts
 
@@ -1438,7 +1579,23 @@ Combine with aggregation:
 
 **String predicates** (return `Boolean`): `starts-with?` `ends-with?` `contains?` `matches?`
 
+<!-- @until v3.0.0 -->
 **Type predicates** (return `Boolean`): `string?` `integer?` `float?` `boolean?` `nil?`
+<!-- @end -->
+<!-- @since v3.0.0 -->
+**Type predicates** (return `Boolean`): `string?` `integer?` `float?` `boolean?`
+`nil?` `ref?` `keyword?`
+
+`ref?` and `keyword?` inspect the representative value bound to a variable;
+Keyword/Ref join equality is unchanged. A shared variable may represent a Ref
+even when a matched edge stores a same-spelling Keyword. To select exact Ref
+edges, bind the edge value to its own variable, guard it, then compare:
+`[?c :reply-of ?edge] [(ref? ?edge)] [(= ?edge ?p)]`. The
+[bounded cascade recipe](cookbook-application-workflows#cascade-delete-with-update)
+executes this idiom. These are ordinary predicates usable in queries, rules and
+prepared queries; predicate support does not imply binding support for `update`.
+<!-- @end -->
+
 
 <!-- @since v3.0.0-alpha -->
 **Set predicates** (return `Boolean`): `in?` `not-in?` `any-in?` `all-in?` `none-in?` ([Sets](#sets))
@@ -1710,6 +1867,56 @@ When several statements in one `WriteTransaction` write the same `(entity, attri
 <!-- @end -->
 <!-- @until v3.0.0-alpha -->
 Known issue ([#477](https://github.com/project-minigraf/minigraf/issues/477)): the commit stamps every record with one transaction number, and a retraction always wins. A fact retracted and then asserted again in one `WriteTransaction` reads as live before `commit()` and is gone after it. Fixed in v3.0.0-alpha.
+<!-- @end -->
+
+<!-- @since v3.0.0 -->
+### Typed transaction calls
+
+`execute_with` parses each call; it is not a prepared statement. Binding names
+omit `$`; unused names are ignored and duplicate names use the last binding.
+Only `query` and `update` are accepted, even when the binding slice is empty.
+Use `execute` for literal `transact`, `retract` and rule registration. Queries
+through `execute_with` may call registered functions; updates may not.
+
+This Rust example replaces a status, checks a slotted query, commits, then checks
+the stored result (one `:ready` value):
+
+```rust
+use minigraf::{BindValue, Minigraf, QueryResult, Value};
+
+fn main() -> Result<(), minigraf::MinigrafError> {
+    let db = Minigraf::in_memory()?;
+    let mut tx = db.begin_write()?;
+    tx.execute("(transact [[:task :status :draft]])")?;
+    tx.execute_with(
+        "(update [:where [?e :status :draft]
+                  :retract [[?e :status :draft]] :assert [[?e :status $next]]
+                  :max-work 100 :max-writes 2])",
+        &[("next", BindValue::Val(Value::Keyword(":ready".into())))],
+    )?;
+    let QueryResult::QueryResults { results, .. } = tx.execute_with(
+        "(query [:find ?status :where [?e :status ?status] [(= ?status $wanted)]])",
+        &[("wanted", BindValue::Val(Value::Keyword(":ready".into())))],
+    )? else {
+        panic!("expected query results");
+    };
+    assert!(results == vec![vec![Value::Keyword(":ready".into())]]);
+    tx.commit()?;
+    let QueryResult::QueryResults { results, .. } =
+        db.execute("(query [:find ?status :where [:task :status ?status]])")?
+    else {
+        panic!("expected query results");
+    };
+    assert!(results == vec![vec![Value::Keyword(":ready".into())]]);
+    Ok(())
+}
+```
+
+`OwnedWriteTransaction::execute_with` has the same contract and may run on any
+thread. A callback that reenters the database receives `INT-001`; a poisoned write
+lock returns `API-001`. See the
+[Rust API](https://docs.rs/minigraf/^3.0.0-alpha/minigraf/db/struct.WriteTransaction.html#method.execute_with)
+for the shared contract and executable example.
 <!-- @end -->
 
 ---

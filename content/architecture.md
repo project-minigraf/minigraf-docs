@@ -448,6 +448,38 @@ When opening a database for writing, Minigraf truncates the WAL after the last v
 A checkpoint that fails after it may have written (a failed write, a full disk, a failed `fsync`) is never retried on the same handle: after a failed `fsync` the kernel may have dropped the written pages, and the checkpoint's meta page may have reached the disk anyway. Every later write, checkpoint and index rebuild through the handle fails with `STG-046`, queries keep working, and the close-time checkpoint is skipped. Reopening recovers every committed transaction from the WAL.
 <!-- @end -->
 
+<!-- @since v3.0.0 -->
+## Derived writes and staged reads
+
+A small transaction keeps an append-only staged fact buffer. Staging remains a
+push, with scalar-Ref positions maintained separately for `incoming_refs`.
+A lazy staged read cache builds query indexes only when needed: the first read
+after staging indexes the suffix added since the last read, and repeated reads
+reuse that cache. Retained snapshots keep their captured prefix even when later
+reads extend the indexes. Rollback resets the cache; promotion moves reads to
+large-transaction working trees.
+
+This query cache is separate from incoming-reference `RefPositions`, which indexes
+scalar Ref targets during staging and supports target-local incoming-link lookup.
+An `incoming_refs` lookup does not need to populate the staged query cache.
+
+An [update](datalog-reference#update) discovers and validates its entire delta
+against one pre-statement view before applying it. A shared work counter is
+attached to discovery across operators, rewound subplans and recursive rounds;
+ordinary queries carry no counter. It charges inspected stored versions,
+intermediate candidates, dictionary enumeration and template attempts. Applying
+the accepted delta, promotion and commit are outside this counter.
+
+Lazy cache catch-up is also outside both the work counter and query byte meter:
+one update can make one unbudgeted pass over the newly staged suffix. Discovery
+scans after catch-up remain charged. Query memory estimates retained operator,
+binding, delta and deduplication state, not total memory; discovery temporaries
+are bounded in entries by work, not bytes. Pending/staged same-attribute value
+probes may inspect that attribute's pending/staged facts
+([#762](https://github.com/project-minigraf/minigraf/issues/762)); durable and
+large working-tree value probes remain target-local.
+<!-- @end -->
+
 ---
 
 ## Query Execution Pipeline

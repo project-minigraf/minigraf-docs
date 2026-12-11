@@ -693,6 +693,107 @@ compiled for WASI, with `WriteTransaction::incoming_refs` or
 `OwnedWriteTransaction::incoming_refs`, or a transaction-capable binding above.
 <!-- @end -->
 
+<!-- @since v3.0.0 -->
+## Cascade delete with update
+
+Use `update` when the cascade follows known attributes and rules and the database
+should derive the whole delta inside one Rust write transaction. Use
+[`incoming_refs`](#bounded-incoming-reference-discovery) when discovering Ref links
+on **every** attribute: it ignores valid time and returns a bounded complete list
+for the application to process. Neither API enforces referential integrity.
+Language bindings do not expose `update` yet (#1015); this recipe is Rust only.
+
+The recursive `reach` rule below selects the root message and message descendants
+connected by scalar Ref `:reply-of` edges. Each edge gets its own `?edge` variable,
+guarded by `ref?` before equality with the parent; a Keyword alias does not prove
+an edge is a Ref. The update retracts all facts of reached messages, plus inbound
+scalar Ref links on **`:likes` and `:tags` only**, each guarded on its own value.
+`:any-valid-time` includes expired and future assertions in discovery. Retractions
+withdraw whole triples, not just the matched time windows.
+
+The fixture's assertions are expired. After deletion exactly six facts remain:
+the alias message's kind and Keyword reply edge, the Keyword like and tag,
+the unrelated text, and the audit's Ref on `:mentions`. That last link is outside
+this recipe's inbound-attribute scope and deliberately remains. A schema that
+requires removing it must include it in its deletion policy or use `incoming_refs`.
+Same-spelling Keyword aliases and unrelated facts stay intact.
+
+```rust
+use minigraf::{BindValue, Minigraf, QueryResult, Value};
+use uuid::Uuid;
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let db = Minigraf::in_memory()?;
+    let root = Uuid::new_v5(&Uuid::NAMESPACE_OID, b":root");
+    let child = Uuid::new_v5(&Uuid::NAMESPACE_OID, b":child");
+    db.execute(&format!(
+        r#"(transact {{:valid-from "2000-01-01" :valid-to "2001-01-01"}} [
+            [:root :kind :message] [:root :text "post"]
+            [:child :kind :message] [:child :reply-of #uuid "{root}"]
+            [:leaf :kind :message] [:leaf :reply-of #uuid "{child}"]
+            [:alias :kind :message] [:alias :reply-of :root]
+            [:fan :likes #uuid "{root}"] [:fan :likes :root]
+            [:tag :tags #uuid "{child}"] [:tag :tags :child]
+            [:outside :text "unrelated"]
+            [:audit :mentions #uuid "{root}"]])"#
+    ))?;
+    db.execute("(rule [(reach ?p ?p) [?p :kind :message]])")?;
+    db.execute(
+        "(rule [(reach ?p ?m) [?p :kind :message]
+                [?c :reply-of ?edge] [(ref? ?edge)] [(= ?edge ?p)]
+                (reach ?c ?m)])",
+    )?;
+    let mut tx = db.begin_write()?;
+    tx.execute_with(
+        "(update [:where (reach $root ?m)
+            (or
+                (and [?m ?a ?v] [(ref? ?m)] [?e :kind :message] [(= ?e ?m)])
+                (and [?e :likes ?v] [(ref? ?v)] [(= ?v ?m)]
+                     [?e ?a ?v] [(= ?a :likes)])
+                (and [?e :tags ?v] [(ref? ?v)] [(= ?v ?m)]
+                     [?e ?a ?v] [(= ?a :tags)]))
+            :retract [[?e ?a ?v]] :any-valid-time
+            :max-work 10000 :max-writes 100])",
+        &[("root", BindValue::Entity(root))],
+    )?;
+    tx.commit()?;
+    let QueryResult::QueryResults { mut results, .. } = db.execute(
+        "(query [:find ?e ?a ?v :where [?e ?a ?v] :any-valid-time])",
+    )? else {
+        panic!("expected query results");
+    };
+    let mut expected: Vec<_> = [
+        (":alias", ":kind", Value::Keyword(":message".into())),
+        (":alias", ":reply-of", Value::Keyword(":root".into())),
+        (":fan", ":likes", Value::Keyword(":root".into())),
+        (":tag", ":tags", Value::Keyword(":child".into())),
+        (":outside", ":text", Value::String("unrelated".into())),
+        (":audit", ":mentions", Value::Ref(root)),
+    ]
+    .into_iter()
+    .map(|(e, a, v)| {
+        vec![
+            Value::Ref(Uuid::new_v5(&Uuid::NAMESPACE_OID, e.as_bytes())),
+            Value::Keyword(a.into()),
+            v,
+        ]
+    })
+    .collect();
+    results.sort();
+    expected.sort();
+    assert!(results == expected, "cascade must preserve exactly the six listed facts");
+    Ok(())
+}
+```
+
+`QRY-016` (work) or `QRY-017` (writes) means no part of this update was staged.
+Retry the statement with larger budgets or abandon the delete and roll back;
+earlier statements in the transaction remain staged. These budgets are not
+elapsed-time or total-memory limits; lazy staged-read catch-up is uncharged.
+Storage failures can fail the handle, so do not retry those as budget failures.
+See [update budgets and atomicity](datalog-reference#work-writes-and-memory).
+<!-- @end -->
+
 ---
 
 ← [Bitemporal Modeling](cookbook-bitemporal-modeling) | [Home →](home)
