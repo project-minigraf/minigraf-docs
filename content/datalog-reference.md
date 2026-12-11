@@ -1919,7 +1919,9 @@ lock returns `API-001`. See the
 [Rust API](https://docs.rs/minigraf/^3.0.0-alpha/minigraf/db/struct.WriteTransaction.html#method.execute_with)
 for the shared contract and executable example.
 
-#### Typed updates in the bindings
+## Binding Transactions
+
+### Typed updates in the bindings
 
 Each example uses the binding's existing prepared-query values. The attribute
 slot is a Keyword; the two budget slots are integers. With three draft tasks,
