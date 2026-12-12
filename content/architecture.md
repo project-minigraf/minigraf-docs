@@ -218,6 +218,33 @@ In v7, `EavtKey` and `AevtKey` carry no value, so two values of one attribute wr
 Each index entry *is* the whole fact, as a byte-comparable key, so a query never reads a separate fact page. See [File format (v8)](#file-format-v8) for the key layout. Two values of one attribute written in the same transaction are separate keys, and an assertion and a retraction of the same value in one transaction stay apart.
 <!-- @end -->
 
+<!-- @since v3.0.0 -->
+### Current reads after repeated updates
+
+A key is an entity and an attribute, such as `[:job :cursor]`. A current
+read has no `:as-of` bound. For each value of the key, the newest transaction
+that mentions that value decides whether it is live. A retraction wins a tie.
+The reader applies valid time afterwards, so a key can have several live
+values and the answer can change as time passes.
+
+Pending facts and facts staged in a small write transaction have in-memory
+indexes for current reads. These let the reader skip retired values and
+determine which checkpointed values the snapshot overrides. The first read
+after staging also indexes the newly staged facts.
+
+A [complete point lookup](performance-tuning#reading-a-frequently-updated-key)
+can remember the live checkpointed values of a key if the walk skips at least
+eight dead entries. Each later lookup still applies the snapshot's pending
+and staged changes and its own valid time. Ordinary checkpoints carry the
+remembered keys forward and apply the changes to them.
+
+The active generation has a fixed **1 MiB** budget across all remembered
+keys, separate from the page cache and outside `:query-memory-limit`. A lookup
+can use up to another **1 MiB** while collecting a complete set. If a set
+doesn't fit, the reader continues streaming the results without keeping a
+partial set. Open snapshots retain their generation until released.
+<!-- @end -->
+
 <!-- @since v3.0.0-alpha -->
 ### Incoming-reference access
 

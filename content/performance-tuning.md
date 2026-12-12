@@ -285,6 +285,34 @@ A concrete entity or attribute can narrow the index range the database reads.
 (query [:find ?name :where [:alice :person/name ?name]])
 ```
 
+<!-- @since v3.0.0 -->
+### Reading a frequently updated key
+
+If a job repeatedly replaces its cursor, bind both the entity and the
+attribute to read the current value.
+
+```datalog
+(query [:find ?v :where [:job :cursor ?v]])
+```
+
+The first lookup after opening the file can walk the key's entire history.
+Consume the full result and keep the database open. If the key qualifies
+and fits in the [1 MiB budget](architecture#current-reads-after-repeated-updates),
+later point lookups can reuse its live checkpointed values, including when
+testing a constant value or probing one entity in a join. A constant-value
+test, a query with `:limit` or a cursor closed early may leave the key cold.
+
+Ordinary checkpoints preserve this benefit while the key fits. Reopening
+the file, rebuilding indexes, committing a large transaction or dropping a
+key to stay within the budget can require another complete lookup.
+
+Work can still grow with history for checkpointed entity scans
+(`[:job ?a ?v]`), checkpointed attribute scans (`[?e :cursor ?v]`), `:as-of`
+reads and [update](datalog-reference#update) discovery over checkpointed data.
+Discovery bypasses the remembered values so that warming a key never changes
+its `:max-work` charge.
+<!-- @end -->
+
 <!-- @until v3.0.0-alpha -->
 ### Use `or` in a rule body, not mid-query
 
