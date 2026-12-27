@@ -57,6 +57,12 @@ The WASI REPL is auto-commit only and has no lookup; use Rust compiled for WASI
 or a transaction-capable binding.
 <!-- @end -->
 
+<!-- @since v3.0.0 -->
+The Rust API exposes [read and commit versions](datalog-reference#comparing-reads-and-commits)
+on direct and prepared query cursors and on explicit write transactions.
+These methods are Rust-only.
+<!-- @end -->
+
 <!-- @since v3.0.0-alpha -->
 Minigraf window aggregates also support bounded `:rows N preceding` frames, including registered aggregate functions. Built-in framed aggregates use linear evaluation after sorting; registered aggregates replay each bounded frame unless it covers the whole prefix.
 <!-- @end -->
