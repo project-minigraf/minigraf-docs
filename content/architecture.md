@@ -471,8 +471,20 @@ The WAL writer keeps no mode: each entry is appended with its transaction's, whi
 When opening a database for writing, Minigraf truncates the WAL after the last valid entry and syncs it before appending anything. WAL replay always reaches entries appended after that point. After a failed WAL write or sync, later writes through that handle fail with `WAL-007` until the database is reopened or a `checkpoint()` succeeds. The transaction whose write failed is not applied; after a reopen it is there in full or not at all.
 <!-- @end -->
 
-<!-- @since v3.0.0-alpha -->
+<!-- @range v3.0.0-alpha..v3.0.0 -->
 A checkpoint that fails after it may have written (a failed write, a full disk, a failed `fsync`) is never retried on the same handle: after a failed `fsync` the kernel may have dropped the written pages, and the checkpoint's meta page may have reached the disk anyway. Every later write, checkpoint and index rebuild through the handle fails with `STG-046`, queries keep working, and the close-time checkpoint is skipped. Reopening recovers every committed transaction from the WAL.
+<!-- @end -->
+<!-- @updated v3.0.0 -->
+A page write or sync failure in a checkpoint or large commit blocks later
+writes, checkpoints and index rebuilds on the handle (`STG-046`). Reads
+continue. An automatic checkpoint can fail after publication. A large
+commit whose final sync failed is invisible on that handle but may be
+present on reopen. Failure to delete the WAL after a save (`WAL-006`)
+or, on Unix, to sync the parent directory afterward (`INT-000`)
+leaves the commit visible and does not by itself block writes. Recovery
+uses the newest valid checkpoint and surviving WAL entries. A power loss
+can lose unsynced `Normal` writes. See
+[Failures while running](durability#failures-while-running).
 <!-- @end -->
 
 <!-- @since v3.0.0 -->
@@ -635,6 +647,14 @@ an owned transaction holds it, every other writer (writes, checkpoints,
 `WriteTransaction` refuses on its thread are `INT-001` on the owned
 transaction's begin thread (recorded per database) and on the thread running
 one of its statements, so a user function that calls back gets `INT-001`.
+<!-- @end -->
+<!-- @since v3.0.0 -->
+A Rust cursor looks up its version on demand from its pinned committed
+generation and the pending prefix it captured. The allocation counter can
+advance before publication, and a checkpoint can save a counter above the
+last recorded transaction. With no pending facts the lookup checks the
+saved number in the dictionary and walks transaction entries only on a
+gap. A checkpoint or index rebuild creates no new fact version.
 <!-- @end -->
 
 - Concurrent reads via `Arc<RwLock<FactStorage>>`

@@ -1850,6 +1850,15 @@ while let Some(batch) = cursor.next_batch(1000)? {
 `query()` accepts only queries: `transact`, `retract` and `rule` fail with `API-012`, and `db.query()` with bind slots fails with `API-010` (use `prepare()`). In the browser, `BrowserDb.query(datalog)` returns a `BrowserCursor` with `vars()`, `nextBatch(maxRows)` and `close()`.
 <!-- @end -->
 
+<!-- @since v3.0.0 -->
+In Rust, `cursor.snapshot_version()?` returns the newest transaction number
+that recorded a fact in the snapshot, or 0 for an empty history. Both
+`db.query(...)` and `pq.query(...)` select the snapshot when the query opens.
+Asking later, even after the last batch, gives the same version. The lookup
+can fail without advancing the cursor. A later batch can still fail.
+See [Comparing reads and commits](datalog-reference#comparing-reads-and-commits).
+<!-- @end -->
+
 ---
 
 ## Explicit Transactions (Rust API)
@@ -1918,6 +1927,49 @@ thread. A callback that reenters the database receives `INT-001`; a poisoned wri
 lock returns `API-001`. See the
 [Rust API](https://docs.rs/minigraf/^3.0.0-alpha/minigraf/db/struct.WriteTransaction.html#method.execute_with)
 for the shared contract and executable example.
+
+### Comparing reads and commits
+
+Use `commit_with_version()` on a `WriteTransaction` or `OwnedWriteTransaction`
+when you need the number of your own write. `Some(v)` gives the `tx_count`
+of all the facts it recorded, even a retraction of an absent fact. `None`
+means the commit succeeded with no facts to record and used no number.
+Use `commit()` as before if you do not need the number.
+
+```rust
+use minigraf::{Minigraf, MinigrafError};
+
+fn main() -> Result<(), MinigrafError> {
+    let db = Minigraf::in_memory()?;
+    db.execute("(transact [[:alice :age 30]])")?;
+    let query = "(query [:find ?age :as-of 1 :where [?e :age ?age]])";
+    let before = db.query(query)?;
+
+    let mut tx = db.begin_write()?;
+    tx.execute("(transact [[:bob :age 42]])")?;
+    let v = tx.commit_with_version()?.unwrap();
+
+    let after = db.query(query)?;
+    assert!(before.snapshot_version()? < v);
+    assert!(after.snapshot_version()? >= v);
+    Ok(())
+}
+```
+
+Both queries return only Alice's age. The second read's history includes
+Bob's age even though `:as-of 1` hides it. Within one open database, including
+its clones, and before counter exhaustion, a read's version is at least `v`
+exactly when its history includes that commit. Compare versions only within
+that open database. A number can be reused after reopening.
+
+Rules, registered functions and the default valid-time clock can change
+answers without changing the version. Reads inside a write transaction
+also see staged facts and have no public version.
+
+A version does not verify durability. A read can see a commit before its
+call returns or even if the call returns an error. An error gives no
+version. See [Failures while running](durability#failures-while-running)
+before retrying an uncertain write.
 
 ## Binding Transactions
 
