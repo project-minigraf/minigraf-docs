@@ -649,12 +649,17 @@ transaction's begin thread (recorded per database) and on the thread running
 one of its statements, so a user function that calls back gets `INT-001`.
 <!-- @end -->
 <!-- @since v3.0.0 -->
-A Rust cursor looks up its version on demand from its pinned committed
+A cursor looks up its version on demand from its pinned committed
 generation and the pending prefix it captured. The allocation counter can
 advance before publication, and a checkpoint can save a counter above the
 last recorded transaction. With no pending facts the lookup checks the
-saved number in the dictionary and walks transaction entries only on a
-gap. A checkpoint or index rebuild creates no new fact version.
+saved number in the dictionary. On a gap it looks back from that number in
+doubling steps, so its cost follows the gap, and reads of one checkpoint
+share the result. A checkpoint or index rebuild creates no new fact version.
+
+In the native bindings, the call that reports the end of the rows also looks
+the version up, keeps it and releases the cursor's snapshot. `BrowserCursor`
+keeps its snapshot until `close()`.
 <!-- @end -->
 
 - Concurrent reads via `Arc<RwLock<FactStorage>>`

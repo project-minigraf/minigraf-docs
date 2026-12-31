@@ -58,9 +58,10 @@ or a transaction-capable binding.
 <!-- @end -->
 
 <!-- @since v3.0.0 -->
-The Rust API exposes [read and commit versions](datalog-reference#comparing-reads-and-commits)
-on direct and prepared query cursors and on explicit write transactions.
-These methods are Rust-only.
+Direct and prepared query cursors and explicit write transactions expose
+[read and commit versions](datalog-reference#comparing-reads-and-commits) in Rust,
+[every binding with transactions and the browser](datalog-reference#read-and-commit-versions-in-the-bindings).
+The WASI npm package does not.
 <!-- @end -->
 
 <!-- @since v3.0.0-alpha -->

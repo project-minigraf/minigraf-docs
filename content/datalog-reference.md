@@ -1856,7 +1856,8 @@ that recorded a fact in the snapshot, or 0 for an empty history. Both
 `db.query(...)` and `pq.query(...)` select the snapshot when the query opens.
 Asking later, even after the last batch, gives the same version. The lookup
 can fail without advancing the cursor. A later batch can still fail.
-See [Comparing reads and commits](datalog-reference#comparing-reads-and-commits).
+See [Comparing reads and commits](datalog-reference#comparing-reads-and-commits),
+and [the same methods in the bindings and the browser](datalog-reference#read-and-commit-versions-in-the-bindings).
 <!-- @end -->
 
 ---
@@ -2128,6 +2129,162 @@ attribute slot needs a Keyword, while budget slots need nonnegative integers.
 The [update errors](#atomicity-and-errors) and atomicity contract are shared with Rust.
 The WASI npm package is the auto-commit REPL and cannot run updates (`API-028`);
 use Rust compiled for WASI or a transaction-capable binding instead.
+
+### Read and commit versions in the bindings
+
+Every binding with write transactions has both methods, from v3.0.0. The
+v3.0.0-alpha packages do not. The numbers mean the same as
+[in Rust](#comparing-reads-and-commits), with the same limits.
+
+| Language | Read version | Commit version | Nothing to record |
+|---|---|---|---|
+| Python | `cursor.snapshot_version()` → `int` | `tx.commit_with_version()` | `None` |
+| Kotlin (JVM, Android) | `cursor.snapshotVersion()` → `ULong` | `tx.commitWithVersion()` | `null` |
+| Java | `Minigraf.snapshotVersion(cursor)` → `BigInteger` | `Minigraf.commitWithVersion(tx)` | `null` |
+| Swift | `cursor.snapshotVersion()` → `UInt64` | `tx.commitWithVersion()` | `nil` |
+| Node.js | `cursor.snapshotVersion()` → `bigint` | `tx.commitWithVersion()` | `null` |
+| C | `minigraf_cursor_snapshot_version(cursor, &read)` | `minigraf_tx_commit_with_version(tx, &has_version, &committed)` | `has_version` is false, `committed` is 0 |
+| Browser | `cursor.snapshotVersion()` → `bigint` | `await tx.commitWithVersion()` | `undefined` |
+
+Each example assumes an open, writable database named `db`. It writes a balance
+and checks whether a later read includes that commit.
+
+**Python**
+
+```python
+with db.begin_write() as tx:
+    tx.execute("(transact [[:alice :balance 90]])")
+    version = tx.commit_with_version()
+
+with db.query("(query [:find ?b :where [:alice :balance ?b]])") as cursor:
+    rows = list(cursor)
+    included = version is not None and cursor.snapshot_version() >= version
+```
+
+**Kotlin (JVM and Android)**, with `io.github.project_minigraf.minigraf.*`
+imported:
+
+```kotlin
+val version = db.beginWrite().use { tx ->
+    tx.execute("(transact [[:alice :balance 90]])")
+    tx.commitWithVersion()
+}
+
+db.query("(query [:find ?b :where [:alice :balance ?b]])").use { cursor ->
+    val included = version != null && cursor.snapshotVersion() >= version
+}
+```
+
+**Java** uses static methods, because it cannot call methods that return a
+Kotlin `ULong`. Import `java.math.BigInteger` and
+`io.github.project_minigraf.minigraf.*`, and catch or declare
+`MiniGrafException`:
+
+```java
+try (MiniGrafWriteTransaction tx = db.beginWrite()) {
+    tx.execute("(transact [[:alice :balance 90]])");
+    BigInteger version = Minigraf.commitWithVersion(tx);
+    try (MiniGrafCursor cursor = db.query("(query [:find ?b :where [:alice :balance ?b]])")) {
+        boolean included = version != null && Minigraf.snapshotVersion(cursor).compareTo(version) >= 0;
+    }
+}
+```
+
+**Swift**, with `MinigrafKit` imported:
+
+```swift
+let version = try db.withWriteTransaction { tx in
+    _ = try tx.execute(datalog: "(transact [[:alice :balance 90]])")
+    return try tx.commitWithVersion()
+}
+
+let cursor = try db.query(datalog: "(query [:find ?b :where [:alice :balance ?b]])")
+if let version, try cursor.snapshotVersion() >= version {
+    // This read includes the commit.
+}
+```
+
+**Node.js**
+
+```js
+const tx = db.beginWrite()
+let version
+try {
+  tx.execute('(transact [[:alice :balance 90]])')
+  version = tx.commitWithVersion()
+} finally {
+  tx.rollback()
+}
+
+const cursor = db.query('(query [:find ?b :where [:alice :balance ?b]])')
+const rows = [...cursor]
+const included = version !== null && cursor.snapshotVersion() >= version
+```
+
+**C**, with `minigraf.h` included. Both functions return 0 on success and -1 on
+error, and an error leaves the outputs unchanged. Check each statement before
+committing: a failed one stages nothing, and the commit can still succeed.
+
+```c
+bool included = false;
+MiniGrafTx *tx = minigraf_begin_write(db, NULL);
+char *result = tx ? minigraf_tx_execute(tx, "(transact [[:alice :balance 90]])") : NULL;
+bool has_version;
+uint64_t committed, read;
+if (result && minigraf_tx_commit_with_version(tx, &has_version, &committed) == 0 && has_version) {
+    MiniGrafCursor *cursor = minigraf_query(db, "(query [:find ?b :where [:alice :balance ?b]])");
+    included = cursor && minigraf_cursor_snapshot_version(cursor, &read) == 0 && read >= committed;
+    minigraf_cursor_free(cursor);
+}
+minigraf_string_free(result);
+minigraf_tx_free(tx);
+```
+
+**Browser**
+
+```js
+const tx = db.beginWrite()
+let version
+try {
+  tx.execute('(transact [[:alice :balance 90]])')
+  version = await tx.commitWithVersion()
+} finally {
+  tx.rollback()
+}
+
+const cursor = db.query('(query [:find ?b :where [:alice :balance ?b]])')
+const included = version !== undefined && cursor.snapshotVersion() >= version
+cursor.close()
+```
+
+The read version stays available after the last row. While rows remain, a failed
+lookup can be retried. If the lookup made at the end of the rows fails, the
+native bindings return that error from then on; the rows are not affected.
+
+Asking for the version of a closed cursor is `API-018`:
+
+- In Python, Swift, Node.js and the browser, after `cursor.close()`.
+- In Kotlin and Java, after `cursor.release()`.
+- In C, Node.js and the browser, also after the database is closed.
+
+A freed C handle, a browser object after `free()`, and a Kotlin or Java object
+after `close()` or `use` are gone, not closed. Do not call them.
+
+In the native bindings, a registered function that asks for the version of the
+cursor running it gets the error "the cursor is already reading a batch". In the
+browser the call throws too, and unless the function catches the error the query
+fails with `QRY-014`.
+
+In the browser, `commitWithVersion()` settles as `commit()` does. When you call
+`importGraph()`, discard every earlier commit number, including one from a
+`commitWithVersion()` that is still pending, even if the import rejects. Once an
+import has replaced the data, `snapshotVersion()` is `API-018` on any cursor that
+reads the old data. In memory and IndexedDB modes that includes a cursor opened
+after the import from a query prepared before it, so prepare the query again.
+In OPFS mode the import closes earlier cursors and prepared queries.
+
+The WASI npm package has no cursors or transaction handles, so it has no
+versions.
 <!-- @end -->
 
 ---
