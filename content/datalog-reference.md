@@ -1426,7 +1426,16 @@ db.registerAggregate('product', {
 });
 ```
 
-A function that throws fails the query with `QRY-014` and the error's `message` (else `String(e)`), and so does a predicate that returns anything but a boolean, or a `finish` result that is not a value. From inside a function, `query`, `prepare` and the `register*` methods run at once; `execute`, `checkpoint` and `importGraph` return a promise that starts only after the outer query has returned. See [the browser section](use-cases#user-functions) of the use cases.
+A function that throws fails the query with `QRY-014` and the error's `message` (else `String(e)`), and so does a predicate that returns anything but a boolean, or a `finish` result that is not a value.
+
+<!-- @until v3.0.0 -->
+From inside a function, `query`, `prepare` and the `register*` methods run at once; `execute`, `checkpoint` and `importGraph` return a promise that starts only after the outer query has returned.
+<!-- @end -->
+<!-- @updated v3.0.0 -->
+From inside a function, `query`, `prepare`, `beginWrite` and the `register*` methods run at once; `execute`, `checkpoint` and `importGraph` return a promise that starts only after the outer query has returned. The outer query does not see what a transaction from `beginWrite` commits. While a transaction is open, `query`, `prepare` and `beginWrite` throw `INT-001`.
+<!-- @end -->
+
+See [the browser section](use-cases#user-functions) of the use cases.
 
 ### In the other bindings
 
