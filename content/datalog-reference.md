@@ -2277,11 +2277,14 @@ fails with `QRY-014`.
 
 In the browser, `commitWithVersion()` settles as `commit()` does. When you call
 `importGraph()`, discard every earlier commit number, including one from a
-`commitWithVersion()` that is still pending, even if the import rejects. Once an
-import has replaced the data, `snapshotVersion()` is `API-018` on any cursor that
-reads the old data. In memory and IndexedDB modes that includes a cursor opened
-after the import from a query prepared before it, so prepare the query again.
-In OPFS mode the import closes earlier cursors and prepared queries.
+`commitWithVersion()` that is still pending, even if the import rejects.
+
+Once an import has replaced the data, every query prepared before it, and any
+query derived from one, fails with `API-018`. Call `prepare()` again to read the
+imported data. In memory and IndexedDB modes, a cursor that was already open
+keeps returning its rows from the old data, but its `snapshotVersion()` is
+`API-018`. Both apply even if the import rejects because its IndexedDB write
+failed. In OPFS mode the import closes earlier cursors too.
 
 The WASI npm package has no cursors or transaction handles, so it has no
 versions.
