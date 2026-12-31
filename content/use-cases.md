@@ -896,9 +896,9 @@ curl -L https://github.com/project-minigraf/minigraf-c/releases/download/v3.0.0-
 ```c
 #include "minigraf.h"
 
-MiniGrafDb *db = minigraf_open("myapp.graph", NULL);
+MiniGrafDb *db = minigraf_open("myapp.graph");
 char *result = minigraf_execute(
-    db, "(transact [[:alice :person/name \"Alice\"]])", NULL
+    db, "(transact [[:alice :person/name \"Alice\"]])"
 );
 minigraf_string_free(result);
 minigraf_close(db);

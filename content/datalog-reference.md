@@ -1475,7 +1475,7 @@ minigraf_register_aggregate(db, "product", product_new, product_step, product_fi
 - **Failures.** A callback that throws (or, in C, returns -1) fails the query with `QRY-014`, raised as `MiniGrafError.Query` in the UniFFI bindings. Throw `MiniGrafUdfError.Failed(msg)` (`minigraf.UdfError.Failed` in Python) to choose the message; any other exception fails the call too, with its text as the message. Java, whose lambdas cannot throw that checked Kotlin exception, throws an unchecked one. Registering a name twice is `INT-040`; predicates and aggregates have separate names.
 - **Lifecycle.** The database keeps each function until it and every cursor and prepared query opened from it are released. There is no unregister. In C, `destroy(user_data)` runs then, and `acc_free(acc)` runs when the query drops an accumulator. A query sees the functions registered when it opened.
 - **Threading.** A callback runs on the thread that calls `execute` or a cursor's `next_batch`. In Python, Java, Android, Swift and C, queries on different threads may call the same object at once, so it must be thread-safe; Python's callback re-acquires the GIL. In Node.js a function runs on the JavaScript thread that registered it.
-- **Re-entry.** A callback may query its own database, open a cursor, write or register another function, with the [rules above](#registration-snapshots-and-re-entry); no binding lock is held while the core runs. Each call crosses the FFI once, so a function over many rows costs one call per value.
+- **Re-entry.** A callback may query its own database, open another cursor, write or register another function, with the [rules above](#registration-snapshots-and-re-entry); the binding does not hold its lock on the database while the core runs. A callback must not use the cursor whose batch is running it: Python, Java, Android, Swift and C hold that cursor's lock, so the call can deadlock. Each call crosses the FFI once, so a function over many rows costs one call per value.
 
 Each binding's README has the full example and its language's details.
 <!-- @end -->
@@ -1836,7 +1836,7 @@ let r2 = pq.execute(&[
 
 ### Cursors
 
-`db.query(str)` and `pq.query(&binds)` return a `Cursor` that hands rows back in batches: `vars()`, `next_batch(max_rows)`, `close()`, and an iterator over rows. The answer is fixed when the cursor opens, so writes that commit while it is open do not change it. A cursor borrows nothing from the database handle: it can outlive it and move to another thread. For now the answer is still computed when the cursor opens, under the same limits as `execute()`.
+`db.query(str)` and `pq.query(&binds)` return a `Cursor` that hands rows back in batches: `vars()`, `next_batch(max_rows)`, `close()`, and an iterator over rows. The answer is fixed when the cursor opens, so writes that commit while it is open do not change it. A cursor borrows nothing from the database handle: it can outlive it and move to another thread. Rows are computed as you ask for batches, under the same limits as `execute()`, so a later batch can fail after earlier ones succeeded. Closing the cursor stops the remaining work.
 
 ```rust
 let mut cursor = db.query("(query [:find ?n :where [?e :person/name ?n]])")?;
