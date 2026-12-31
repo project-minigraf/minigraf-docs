@@ -65,11 +65,13 @@ Give each agent instance its own local `.graph` file. Use a separate shared stor
 The `tx_count` counter orders transactions within one database without using a wall clock. Do not compare counters from different databases to infer the order of writes across devices. Minigraf does not merge independently written databases.
 
 <!-- @since v3.0.0 -->
-If two workers share one open Rust database, one can pass the version
+If two workers share one open database, one can pass the version
 returned by `commit_with_version()` to the other. Compare it with the
 [version on the other worker's cursor](datalog-reference#comparing-reads-and-commits)
-to tell whether the read included that write in its history. Sampling
-`current_tx_count()` after the query can pick up a different write.
+to tell whether the read included that write in its history. In Rust, sampling
+`current_tx_count()` after the query can pick up a different write. The
+[bindings and the browser](datalog-reference#read-and-commit-versions-in-the-bindings)
+have the same methods.
 <!-- @end -->
 
 ### Prepared queries for agent memory

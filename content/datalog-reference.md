@@ -1856,7 +1856,8 @@ that recorded a fact in the snapshot, or 0 for an empty history. Both
 `db.query(...)` and `pq.query(...)` select the snapshot when the query opens.
 Asking later, even after the last batch, gives the same version. The lookup
 can fail without advancing the cursor. A later batch can still fail.
-See [Comparing reads and commits](datalog-reference#comparing-reads-and-commits).
+See [Comparing reads and commits](datalog-reference#comparing-reads-and-commits),
+and [the same methods in the bindings and the browser](datalog-reference#read-and-commit-versions-in-the-bindings).
 <!-- @end -->
 
 ---
@@ -2128,6 +2129,150 @@ attribute slot needs a Keyword, while budget slots need nonnegative integers.
 The [update errors](#atomicity-and-errors) and atomicity contract are shared with Rust.
 The WASI npm package is the auto-commit REPL and cannot run updates (`API-028`);
 use Rust compiled for WASI or a transaction-capable binding instead.
+
+### Read and commit versions in the bindings
+
+Every binding with write transactions has both methods. The numbers mean the
+same as [in Rust](#comparing-reads-and-commits), with the same limits.
+
+| Language | Read version | Commit version | Nothing to record |
+|---|---|---|---|
+| Python | `cursor.snapshot_version()` → `int` | `tx.commit_with_version()` | `None` |
+| Kotlin (JVM, Android) | `cursor.snapshotVersion()` → `ULong` | `tx.commitWithVersion()` | `null` |
+| Java | `Minigraf.snapshotVersion(cursor)` → `BigInteger` | `Minigraf.commitWithVersion(tx)` | `null` |
+| Swift | `cursor.snapshotVersion()` → `UInt64` | `tx.commitWithVersion()` | `nil` |
+| Node.js | `cursor.snapshotVersion()` → `bigint` | `tx.commitWithVersion()` | `null` |
+| C | `minigraf_cursor_snapshot_version` → `uint64_t` | `minigraf_tx_commit_with_version` | `has_version` is false |
+| Browser | `cursor.snapshotVersion()` → `bigint` | `await tx.commitWithVersion()` | `undefined` |
+
+Each example uses an open database named `db`.
+
+**Python**
+
+```python
+with db.begin_write() as tx:
+    tx.execute("(transact [[:alice :balance 90]])")
+    version = tx.commit_with_version()  # an int, or None if there was nothing to record
+
+with db.query("(query [:find ?b :where [:alice :balance ?b]])") as cursor:
+    rows = list(cursor)
+    if version is not None and cursor.snapshot_version() >= version:
+        ...  # The history this query reads includes the commit, even if a filter hides its facts.
+```
+
+**Kotlin (JVM and Android)**
+
+```kotlin
+val version = db.beginWrite().use { tx ->
+    tx.execute("(transact [[:alice :balance 90]])")
+    tx.commitWithVersion() // a ULong, or null if there was nothing to record
+}
+
+db.query("(query [:find ?b :where [:alice :balance ?b]])").use { cursor ->
+    if (version != null && cursor.snapshotVersion() >= version) {
+        // The history this query reads includes the commit, even if a filter hides its facts.
+    }
+}
+```
+
+**Java** uses static methods, because it cannot call methods that return a
+Kotlin `ULong`:
+
+```java
+try (MiniGrafWriteTransaction tx = db.beginWrite()) {
+    tx.execute("(transact [[:alice :balance 90]])");
+    BigInteger version = Minigraf.commitWithVersion(tx); // or null
+    try (MiniGrafCursor cursor = db.query("(query [:find ?b :where [:alice :balance ?b]])")) {
+        boolean included = version != null && Minigraf.snapshotVersion(cursor).compareTo(version) >= 0;
+    }
+}
+```
+
+**Swift**
+
+```swift
+let version = try db.withWriteTransaction { tx in
+    _ = try tx.execute(datalog: "(transact [[:alice :balance 90]])")
+    return try tx.commitWithVersion() // a UInt64, or nil if there was nothing to record
+}
+
+let cursor = try db.query(datalog: "(query [:find ?b :where [:alice :balance ?b]])")
+if let version, try cursor.snapshotVersion() >= version {
+    // The history this query reads includes the commit, even if a filter hides its facts.
+}
+```
+
+**Node.js**
+
+```js
+const tx = db.beginWrite()
+let version
+try {
+  tx.execute('(transact [[:alice :balance 90]])')
+  version = tx.commitWithVersion() // a bigint, or null if there was nothing to record
+} finally {
+  tx.rollback()
+}
+
+const cursor = db.query('(query [:find ?b :where [:alice :balance ?b]])')
+const rows = [...cursor]
+if (version !== null && cursor.snapshotVersion() >= version) {
+  // The history this query read includes the commit, even if a filter hides its facts.
+}
+```
+
+**C**: both functions return 0 on success and -1 on error, and an error leaves
+the outputs unchanged:
+
+```c
+MiniGrafTx *tx = minigraf_begin_write(db, NULL);
+minigraf_string_free(minigraf_tx_execute(tx, "(transact [[:alice :balance 90]])"));
+bool has_version;
+uint64_t committed, read;
+int ok = minigraf_tx_commit_with_version(tx, &has_version, &committed) == 0;
+minigraf_tx_free(tx);
+
+MiniGrafCursor *c = minigraf_query(db, "(query [:find ?b :where [:alice :balance ?b]])");
+if (ok && has_version && minigraf_cursor_snapshot_version(c, &read) == 0 && read >= committed) {
+    /* The history this query reads includes the commit, even if a filter hides its facts. */
+}
+minigraf_cursor_free(c);
+```
+
+**Browser**
+
+```js
+const tx = db.beginWrite()
+let version
+try {
+  tx.execute('(transact [[:alice :balance 90]])')
+  version = await tx.commitWithVersion() // a bigint, or undefined if there was nothing to record
+} finally {
+  tx.rollback()
+}
+
+const cursor = db.query('(query [:find ?b :where [:alice :balance ?b]])')
+if (version !== undefined && cursor.snapshotVersion() >= version) {
+  // The history this query reads includes the commit, even if a filter hides its facts.
+}
+cursor.close()
+```
+
+The read version stays available after the last row. After an explicit close it
+is `API-018`; in Kotlin and Java that is `release()`, and an object destroyed by
+`close()` or `use` cannot be used at all. While rows remain, a failed lookup can
+be retried. If the lookup made at the end of the rows fails, the native bindings
+return that error from then on; the rows are not affected.
+
+In the native bindings, a registered function that asks for the version of the
+cursor running it gets the error "the cursor is already reading a batch".
+
+In the browser, `commitWithVersion()` settles as `commit()` does. When you call
+`importGraph()`, discard every earlier commit number, including one from a
+`commitWithVersion()` that is still pending, even if the import rejects. Once an
+import has replaced the data, `snapshotVersion()` on a cursor opened before it is
+`API-018`. The WASI npm package has no cursors or transaction handles, so it has
+no versions.
 <!-- @end -->
 
 ---
