@@ -70,8 +70,9 @@ returned by `commit_with_version()` to the other. Compare it with the
 [version on the other worker's cursor](datalog-reference#comparing-reads-and-commits)
 to tell whether the read included that write in its history. In Rust, sampling
 `current_tx_count()` after the query can pick up a different write. The
-[bindings and the browser](datalog-reference#read-and-commit-versions-in-the-bindings)
-have the same methods.
+[transaction-capable bindings and the browser](datalog-reference#read-and-commit-versions-in-the-bindings)
+have equivalent read and commit versions from v3.0.0, not in the v3.0.0-alpha
+packages.
 <!-- @end -->
 
 ### Prepared queries for agent memory

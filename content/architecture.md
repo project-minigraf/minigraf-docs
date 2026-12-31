@@ -657,9 +657,9 @@ saved number in the dictionary. On a gap it looks back from that number in
 doubling steps, so its cost follows the gap, and reads of one checkpoint
 share the result. A checkpoint or index rebuild creates no new fact version.
 
-The native bindings release a cursor's snapshot at the last row, so they look
-the version up then and keep it. `BrowserCursor` keeps its snapshot until
-`close()`.
+In the native bindings, the call that reports the end of the rows also looks
+the version up, keeps it and releases the cursor's snapshot. `BrowserCursor`
+keeps its snapshot until `close()`.
 <!-- @end -->
 
 - Concurrent reads via `Arc<RwLock<FactStorage>>`
